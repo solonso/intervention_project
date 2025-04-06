@@ -77,8 +77,6 @@ def init():
 def simulate(t):
     global q
     points = extract_joint_positions(q, link_params)
-    # joint3_z = points[2, -2]
-    # sigma_d = np.array([target_xy[0], target_xy[1], joint3_z - l4 + z_offset])
 
     sigma, _ = forward_kinematics(q, link_params)
     err = sigma_d - sigma

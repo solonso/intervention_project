@@ -13,7 +13,7 @@ tt = np.arange(0, Tt, dt)
 # initial joint configuration
 q = np.array([0.2, 0.3, 0.1, 0.1])
 
-link_params=(0.0, 0.147, 0.143, 0.04)
+link_params=(0.02, 0.147, 0.143, 0.04)
 
 # plot setup
 fig = plt.figure()

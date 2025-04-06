@@ -10,6 +10,15 @@ def rot_z(theta):
         [0,  0, 0, 1]
     ])
 
+def rot_y(theta):
+    c, s = np.cos(theta), np.sin(theta)
+    return np.array([
+        [ c, 0,  s, 0],
+        [ 0, 1,  0, 0],
+        [-s, 0,  c, 0],
+        [ 0, 0,  0, 1]
+    ])
+
 def trans_x(a):
     return np.array([
         [1, 0, 0, a],
@@ -26,13 +35,12 @@ def trans_z(d):
         [0, 0, 0, 1]
     ])
 
-# 4 revolute joints: q1 (base), q2 (shoulder), q3 (elbow), q4 (wrist)
 def forward_kinematics(q, link_params):
     l1, l2, l3, l4 = link_params
     T0_1 = rot_z(q[0]) @ trans_z(l1)
-    T1_2 = rot_z(q[1]) @ trans_x(l2)
-    T2_3 = rot_z(q[2]) @ trans_x(l3)
-    T3_4 = rot_z(q[3]) @ trans_z(-l4)
+    T1_2 = rot_y(q[1]) @ trans_x(l2)
+    T2_3 = rot_y(q[2]) @ trans_x(l3)
+    T3_4 = rot_z(q[3]) @ trans_z(-l4)  # l4 is vertical drop along world Z, not affected by q[3]
     T = T0_1 @ T1_2 @ T2_3 @ T3_4
     pos = T[:3, 3]
     return pos, T
@@ -40,8 +48,8 @@ def forward_kinematics(q, link_params):
 def compute_geometric_jacobian(q, link_params):
     l1, l2, l3, l4 = link_params
     T0_1 = rot_z(q[0]) @ trans_z(l1)
-    T1_2 = rot_z(q[1]) @ trans_x(l2)
-    T2_3 = rot_z(q[2]) @ trans_x(l3)
+    T1_2 = rot_y(q[1]) @ trans_x(l2)
+    T2_3 = rot_y(q[2]) @ trans_x(l3)
     T3_4 = rot_z(q[3]) @ trans_z(-l4)
 
     T0_2 = T0_1 @ T1_2
@@ -55,9 +63,9 @@ def compute_geometric_jacobian(q, link_params):
     pe = T0_4[:3, 3]
 
     z0 = np.array([0, 0, 1])
-    z1 = T0_1[:3, 2]
-    z2 = T0_2[:3, 2]
-    z3 = T0_3[:3, 2]
+    z1 = T0_1[:3, 1]  # Y-axis
+    z2 = T0_2[:3, 1]  # Y-axis
+    z3 = np.array([0, 0, 1])  # J4 rotation is ignored, as it does not affect position
 
     J = np.zeros((3, 4))
     J[:, 0] = np.cross(z0, pe - p0)
@@ -72,9 +80,9 @@ def extract_joint_positions(q, link_params):
     T = np.eye(4)
     transforms = [
         rot_z(q[0]) @ trans_z(l1),
-        rot_z(q[1]) @ trans_x(l2),
-        rot_z(q[2]) @ trans_x(l3),
-        rot_z(q[3]) @ trans_z(-l4)
+        rot_y(q[1]) @ trans_x(l2),
+        rot_y(q[2]) @ trans_x(l3),
+        trans_z(-l4)
     ]
     for T_i in transforms:
         T = T @ T_i
