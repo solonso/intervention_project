@@ -17,7 +17,7 @@ lambda_ = 0.1
 controller_solution = "DLS" #"peusdoinverse"
 
 # link lengths
-link_params=(0.0, 0.147, 0.143, 0.04)
+link_params=(0.05, 0.147, 0.143, 0.04)
 _, _, _, l4 = link_params
 
 # fixed horizontal target (X, Y), Z will be computed dynamically
@@ -37,9 +37,9 @@ ax.set_title(f'{controller_solution} control with dynamic Z')
 ax.set_xlabel('x [m]')
 ax.set_ylabel('y [m]')
 ax.set_zlabel('z [m]')
-ax.set_xlim([-0.1, 0.4])
-ax.set_ylim([-0.1, 0.4])
-ax.set_zlim([0.0, 0.6])
+ax.set_xlim([-0.4, 0.4])
+ax.set_ylim([-0.4, 0.4])
+ax.set_zlim([0.0, 0.4])
 line, = ax.plot([], [], [], 'o-', lw=2)
 path, = ax.plot([], [], [], 'c-', lw=1)
 point, = ax.plot([], [], [], 'rx')

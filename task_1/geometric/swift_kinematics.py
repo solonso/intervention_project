@@ -37,12 +37,20 @@ def trans_z(d):
 
 def forward_kinematics(q, link_params):
     l1, l2, l3, l4 = link_params
+
+    #  Print joint values
+    print(f"[FK] θ1: {q[0]:.3f}, θ2: {q[1]:.3f}, θ3: {q[2]:.3f}, θ4: {q[3]:.3f}")
+
     T0_1 = rot_z(q[0]) @ trans_z(l1)
     T1_2 = rot_y(q[1]) @ trans_x(l2)
     T2_3 = rot_y(q[2]) @ trans_x(l3)
     T3_4 = rot_z(q[3]) @ trans_z(-l4)  # l4 is vertical drop along world Z, not affected by q[3]
     T = T0_1 @ T1_2 @ T2_3 @ T3_4
     pos = T[:3, 3]
+
+    # Print current end-effector position
+    print(f"[FK] End-effector position: x={pos[0]:.3f}, y={pos[1]:.3f}, z={pos[2]:.3f}\n")
+
     return pos, T
 
 def compute_geometric_jacobian(q, link_params):
@@ -84,7 +92,11 @@ def extract_joint_positions(q, link_params):
         rot_y(q[2]) @ trans_x(l3),
         trans_z(-l4)
     ]
-    for T_i in transforms:
+    for i, T_i in enumerate(transforms):
         T = T @ T_i
+
+        pos = T[:3, 3]
+        print(f"[Joint {i+1}] Position: x={pos[0]:.3f}, y={pos[1]:.3f}, z={pos[2]:.3f}")
         positions.append(T[:3, 3])
+        
     return np.array(positions).T

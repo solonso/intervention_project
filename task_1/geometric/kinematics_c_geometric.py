@@ -27,20 +27,6 @@ PPx, PPy = [], []
 q_hist = [[] for _ in range(4)]
 time_vector = []
 
-# corrected version using full transform chaining
-# def extract_joint_positions(q):
-#     positions = [np.array([0.0, 0.0, 0.0])]  # base origin
-#     T = np.eye(4)
-#     link_transforms = [
-#         rot_z(q[0]) @ trans_z(0.135),
-#         rot_z(q[1]) @ trans_x(0.147),
-#         rot_z(q[2]) @ trans_x(0.123),
-#         rot_z(q[3]) @ trans_x(0.110)
-#     ]
-#     for T_i in link_transforms:
-#         T = T @ T_i
-#         positions.append(T[:3, 3])
-#     return np.array(positions).T
 
 def init():
     line.set_data([], [])

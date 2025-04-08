@@ -22,8 +22,8 @@ ax.set_title('Geometric Kinematics - SwiftPro 3D')
 ax.set_xlabel('x [m]')
 ax.set_ylabel('y [m]')
 ax.set_zlabel('z [m]')
-ax.set_xlim([-0.5, 0.5])
-ax.set_ylim([-0.5, 0.5])
+ax.set_xlim([-0.7, 0.7])
+ax.set_ylim([-0.9, 0.7])
 ax.set_zlim([0.0, 0.6])
 line, = ax.plot([], [], [], 'o-', lw=2)
 path, = ax.plot([], [], [], 'r-', lw=1)
@@ -43,6 +43,26 @@ def simulate(t):
     global q
 
     dq = np.array([0.3, 0.4, 0.2, -0.1])
+
+    # cycle = int(t) % 4
+    # dq = np.zeros(4)
+    # dq[cycle] = 0.3
+
+    # dq = 0.2 * np.array([
+    #     np.cos(0.3 * t),
+    #     np.sin(0.4 * t),
+    #     np.cos(0.5 * t),
+    #     np.sin(0.2 * t)
+    # ])
+
+    # dq = np.array([0.2, 0.25, 0.15, 0.1]) + 0.02 * np.sin(2 * np.pi * 0.1 * t + np.array([0, 1, 2, 3]))
+
+    # dq = np.array([0.2, -0.2, 0.2, -0.2])
+
+    # dq = np.array([0.05, 0.1, 0.15, 0.2])
+
+    # dq = 0.3 * np.sin(0.5 * t + np.array([0, np.pi/2, np.pi, 3*np.pi/2]))
+
     q += dt * dq
 
     points = extract_joint_positions(q, link_params)

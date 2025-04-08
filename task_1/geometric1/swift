@@ -1,0 +1,197 @@
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.animation as animation
+from mpl_toolkits.mplot3d import Axes3D
+
+# SwiftPro Kinematics based on instructor's model
+def rot_z(theta):
+    c, s = np.cos(theta), np.sin(theta)
+    return np.array([
+        [c, -s, 0, 0],
+        [s,  c, 0, 0],
+        [0,  0, 1, 0],
+        [0,  0, 0, 1]
+    ])
+
+def rot_y(theta):
+    c, s = np.cos(theta), np.sin(theta)
+    return np.array([
+        [ c, 0,  s, 0],
+        [ 0, 1,  0, 0],
+        [-s, 0,  c, 0],
+        [ 0, 0,  0, 1]
+    ])
+
+def trans_x(a):
+    return np.array([
+        [1, 0, 0, a],
+        [0, 1, 0, 0],
+        [0, 0, 1, 0],
+        [0, 0, 0, 1]
+    ])
+
+def trans_z(d):
+    return np.array([
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [0, 0, 1, d],
+        [0, 0, 0, 1]
+    ])
+
+link_params = {
+    'a1': 0.0132,
+    'a2': 0.1588,
+    'a3': 0.056,
+    'd2': 0.142,
+    'z_offset': -0.0358
+}
+
+def forward_kinematics(q):
+    theta1, theta2, theta3, theta4 = q
+    a1, a2, a3, d2, z_offset = link_params.values()
+    a13 = a1 + a3
+
+    x = (a13 - d2 * np.sin(theta2) + a2 * np.cos(theta3)) * np.cos(theta1)
+    y = (a13 - d2 * np.sin(theta2) + a2 * np.cos(theta3)) * np.sin(theta1)
+    z = z_offset - d2 * np.cos(theta2) - a2 * np.sin(theta3)
+
+    Rz = rot_z(theta1 + theta4)[:3, :3]
+    T = np.eye(4)
+    T[:3, :3] = Rz
+    T[:3, 3] = [x, y, z]
+    return T[:3, 3], T
+
+def compute_geometric_jacobian(q):
+    theta1, theta2, theta3, _ = q
+    a1, a2, a3, d2, _ = link_params.values()
+    a13 = a1 + a3
+
+    dx_dtheta1 = -np.sin(theta1) * (a13 - d2 * np.sin(theta2) + a2 * np.cos(theta3))
+    dy_dtheta1 =  np.cos(theta1) * (a13 - d2 * np.sin(theta2) + a2 * np.cos(theta3))
+    dz_dtheta1 = 0
+
+    dx_dtheta2 = -d2 * np.cos(theta2) * np.cos(theta1)
+    dy_dtheta2 = -d2 * np.cos(theta2) * np.sin(theta1)
+    dz_dtheta2 = d2 * np.sin(theta2)
+
+    dx_dtheta3 = -a2 * np.sin(theta3) * np.cos(theta1)
+    dy_dtheta3 = -a2 * np.sin(theta3) * np.sin(theta1)
+    dz_dtheta3 = -a2 * np.cos(theta3)
+
+    J = np.array([
+        [dx_dtheta1, dx_dtheta2, dx_dtheta3, 0],
+        [dy_dtheta1, dy_dtheta2, dy_dtheta3, 0],
+        [dz_dtheta1, dz_dtheta2, dz_dtheta3, 0]
+    ])
+    return J
+
+def extract_joint_positions(q):
+    theta1, theta2, theta3, theta4 = q
+    a1, a2, a3, d2, z_offset = link_params.values()
+    points = []
+    T = np.eye(4)
+    points.append(T[:3, 3])
+
+    T = T @ rot_z(theta1) @ trans_x(a1)
+    T = T @ rot_y(theta2) @ trans_x(d2)
+    points.append(T[:3, 3])
+
+    T = T @ rot_y(theta3) @ trans_x(a2)
+    points.append(T[:3, 3])
+
+    T = T @ trans_x(a3) @ rot_z(theta4)
+    points.append(T[:3, 3])
+
+    T = T @ trans_z(z_offset)
+    points.append(T[:3, 3])
+
+    return np.array(points).T
+
+# control + animation
+dt = 1.0 / 60.0
+T_total = 10.0
+tt = np.arange(0, T_total, dt)
+q = np.array([0.0, 0.0, 0.0, 0.0])
+K = np.eye(3)
+lambda_ = 0.1
+
+def new_goal():
+    x = np.random.uniform(0.05, 0.25)
+    y = np.random.uniform(0.05, 0.25)
+    z = np.random.uniform(-0.15, -0.03)
+    return np.array([x, y, z])
+
+goal = new_goal()
+goal_timer = [0]
+
+PPx, PPy, PPz = [], [], []
+error_norms = []
+time_vector = []
+
+fig = plt.figure()
+ax = fig.add_subplot(111, projection='3d')
+ax.set_xlim([-0.2, 0.4])
+ax.set_ylim([-0.2, 0.4])
+ax.set_zlim([-0.3, 0.1])
+ax.set_xlabel('X')
+ax.set_ylabel('Y')
+ax.set_zlabel('Z')
+line, = ax.plot([], [], [], 'o-', lw=3)
+path, = ax.plot([], [], [], 'g-', lw=1)
+target, = ax.plot([goal[0]], [goal[1]], [goal[2]], 'rx', markersize=8)
+
+def control(J, err):
+    JT = J.T
+    return JT @ np.linalg.inv(J @ JT + lambda_**2 * np.eye(J.shape[0])) @ err
+
+def init():
+    global goal, goal_timer
+    goal = new_goal()
+    goal_timer[0] = 0
+    line.set_data([], [])
+    line.set_3d_properties([])
+    path.set_data([], [])
+    path.set_3d_properties([])
+    target.set_data([goal[0]], [goal[1]])
+    target.set_3d_properties([goal[2]])
+    return line, path, target
+
+def simulate(i):
+    global q, goal, goal_timer
+    sigma, _ = forward_kinematics(q)
+    err = goal - sigma
+    v = K @ err
+    J = compute_geometric_jacobian(q)
+    dq = control(J, v)
+    q += dt * dq
+
+    goal_timer[0] += dt
+    if np.linalg.norm(err) < 0.015 and goal_timer[0] > 1.0:
+        goal = new_goal()
+        goal_timer[0] = 0.0
+        target.set_data([goal[0]], [goal[1]])
+        target.set_3d_properties([goal[2]])
+
+    joints = extract_joint_positions(q)
+    line.set_data(joints[0], joints[1])
+    line.set_3d_properties(joints[2])
+    PPx.append(sigma[0])
+    PPy.append(sigma[1])
+    PPz.append(sigma[2])
+    path.set_data(PPx, PPy)
+    path.set_3d_properties(PPz)
+    error_norms.append(np.linalg.norm(err))
+    time_vector.append(i * dt)
+    return line, path, target
+
+ani = animation.FuncAnimation(fig, simulate, frames=len(tt), init_func=init,
+                              interval=10, blit=True, repeat=False)
+plt.show()
+
+plt.figure()
+plt.plot(time_vector, error_norms)
+plt.xlabel("Time [s]")
+plt.ylabel("||error||")
+plt.grid(True)
+plt.title("Resolved-rate control error (random targets)")
+plt.show()
