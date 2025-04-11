@@ -64,7 +64,7 @@ class Manipulator():
 
     def pose_EE(self):
         T = self.Kinematics()
-        rot = R.from_dcm(T[:3, :3])
+        rot = R.from_matrix(T[:3, :3])
         quat = rot.as_quat()
 
         p = PoseStamped()
