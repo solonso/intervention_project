@@ -12,10 +12,10 @@ find_package(catkin REQUIRED COMPONENTS
 )
 
 
-add_service_files(
-FILES
-intervention.srv
-)
+# add_service_files(
+# FILES
+# intervention.srv
+# )
 
 generate_messages(
 DEPENDENCIES
