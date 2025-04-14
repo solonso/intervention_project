@@ -91,6 +91,9 @@
 #         main()
 #     except rospy.ROSInterruptException:
 #         pass
+
+
+
 #!/usr/bin/env python
 import rospy
 import numpy as np
@@ -105,9 +108,9 @@ class TaskPriority:
         # Define a set of goal positions (in [x,y,z] in the manipulator base frame)
         self.goals = [
             np.array([0.1853, 0.1502, -0.1230]),
-            # np.array([0.1701, 0.1561, -0.161]),
-            # np.array([0.20,   0.1968, -0.1000]),
-            # np.array([0.0656, 0.1760, -0.055])
+            np.array([0.1701, 0.1561, -0.161]),
+            np.array([0.20,   0.1968, -0.1000]),
+            np.array([0.0656, 0.1760, -0.055])
         ]
         self.goal_idx = 0
         self.wait_counter = 0
@@ -127,7 +130,7 @@ class TaskPriority:
         """
 
         T = robot.kinematics_chain()
-        J = robot.jacobian_chain()
+        J = robot.Jacobian_chain()
         dof = robot.q.shape[0]
         dq = np.zeros((dof, 1))
         P = np.eye(dof)  # Initial null-space projector
@@ -196,7 +199,7 @@ def main():
     # Initialize the Position3D task with the first goal.
     # We assume Position3D has an attribute "desired" that holds its desired EE position.
     current_goal = resolver.goals[resolver.goal_idx].reshape(3, 1)
-    task1 = Position3D("EE Position", current_goal, robot, link=3)
+    task1 = Position3D("EE Position", current_goal, robot, link=4)
     tasks = [task1]  # You can add more tasks (e.g., joint posture) as secondary tasks
 
     rate = rospy.Rate(20)  # 20 Hz control loop

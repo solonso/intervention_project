@@ -385,7 +385,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 from geometry_msgs.msg import PoseStamped
 from common import *
-
+# from ..task_1.geometric.swift_kinematics import *
 
 class Manipulator:
     def __init__(self, theta=0.0, theta2=0.0, theta3=0.0, theta4=0.0):
@@ -490,7 +490,8 @@ class Manipulator:
         self.transforms = transforms
         return self.transforms
     
-    def jacobian_chain(self):
+
+    def Jacobian_chain(self):
         """
         An alternative closed-form Jacobian formulation.
         This example shows a slightly modified derivation. (Adjust the formulas as needed!)
@@ -529,12 +530,13 @@ class Manipulator:
         # For revolute joints, the angular part is often the joint axis.
         # Here we assume standard axes; adjust if your parallel joint set-up implies a different twist.
         Jw[:, 0] = [0, 0, 1]    # joint1 rotates about base z
-        Jw[:, 1] = [0, 1, 0]    # joint2 rotates about y in its own frame
-        Jw[:, 2] = [0, 1, 0]    # joint3 rotates about y as well
+        Jw[:, 1] = [0, -1, 0]    # joint2 rotates about y in its own frame
+        Jw[:, 2] = [-1, 0, 0]    # joint3 rotates about y as well
         Jw[:, 3] = [0, 0, 1]    # joint4 rotates about z (affecting orientation)
         
         return np.vstack((Jv, Jw))
     
+
     def getEETransform(self):
         """Get the end-effector transform from the chain."""
         return self.transforms[-1]

@@ -60,7 +60,7 @@ class ResolvedRateController:
         # Initialize transformation
         self.manipulator.update(np.zeros((4, 1)), 0)
 
-        T = self.manipulator.kinematics() #kinematics_chain()[-1]#
+        T = self.manipulator.kinematics()#
         J = self.manipulator.Jacobian()
         J_pos = J[:3, :]
         pos = T[:3, 3].reshape(3, 1)
