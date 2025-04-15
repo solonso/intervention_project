@@ -512,16 +512,17 @@ class Manipulator:
         
         # For example, suppose our modified closed-form derivation is:
         # (This is only an illustration; you may derive your own based on the robot's geometry.)
-        L = a13 - d2 * sin2 + a2 * cos3  # effective arm length
+        L = 1#a13 - d2 * sin2 + a2 * cos3  # effective arm length
         
         # Linear velocity components
         Jv = np.zeros((3, 4))
         # Column 1: effect of joint1 (rotation about z in base)
-        Jv[:, 0] = [-sin1 * L, cos1 * L, 0]
+        Jv[:, 0] = [(-sin1  + cos1 ) * (0.1588 * cos3 + 0.056) - 0.142 * (-sin1  + cos1 ) * sin2 - 0.0132 * sin1  + 0.0132 * cos1 ,
+                    (sin1  +  cos1) * (0.1588 * cos3 + 0.056) - 0.142 * (sin1  +  cos1) * sin2 + 0.0132 * sin1  + 0.0132 *  cos1, 0]
         # Column 2: effect of joint2
-        Jv[:, 1] = [ -cos1 * d2 * sin2, -sin1 * d2 * sin2, d2 * cos2 ]
+        Jv[:, 1] = [ -d2*(sin1+cos1)*cos2, -d2*(sin1-cos1)*cos2, d2 * sin2 ]
         # Column 3: effect of joint3
-        Jv[:, 2] = [ -cos1 * a2 * sin3, -sin1 * a2 * sin3, -a2 * cos3 ]
+        Jv[:, 2] = [ -a2*(sin1+cos1)*sin3, -a2*(sin1-cos1)*sin3, -a2 * cos3 ]
         # Column 4: effect of joint4 (assumed purely rotational about z and affecting orientation only)
         Jv[:, 3] = [0, 0, 0]  # may be zero in position if joint4 only affects orientation
         

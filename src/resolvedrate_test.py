@@ -38,7 +38,7 @@ class ResolvedRateController:
             self.publish_pose()
 
     def publish_pose(self):
-        T = self.manipulator.kinematics()
+        T = self.manipulator.kinematics_chain()[-1]
         quat = R.from_matrix(T[:3, :3]).as_quat()
         p = PoseStamped()
         p.header.frame_id = "swiftpro/manipulator_base_link"
@@ -60,7 +60,7 @@ class ResolvedRateController:
         # Initialize transformation
         self.manipulator.update(np.zeros((4, 1)), 0)
 
-        T = self.manipulator.kinematics()#
+        T = self.manipulator.kinematics() #
         J = self.manipulator.Jacobian()
         J_pos = J[:3, :]
         pos = T[:3, 3].reshape(3, 1)
