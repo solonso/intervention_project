@@ -34,8 +34,8 @@ class TaskPriority:
         Each task computes its own error, desired velocity, etc.
         """
 
-        T = robot.kinematics_chain()
-        J = robot.Jacobian_chain()
+        # T = robot.kinematics_chain()
+        # J = robot.Jacobian_chain()
         dof = robot.q.shape[0]
         dq = np.zeros((dof, 1))
         P = np.eye(dof)  # Initial null-space projector
@@ -44,14 +44,17 @@ class TaskPriority:
             task.update(robot)  # Update task data from the robot state
             J = task.getJacobian()         # Task Jacobian (6xN or 3xN)
             err = task.getError()          # Task error (6x1 or 3x1)
-            K = task.getK()                # Gain matrix
-            FF = task.getFeedForwardVelocity()  # Feedforward (optional)
+            J_bar = J @ P
+            dq = dq + DLS(J_bar, 0.1) @ (err - J @ dq)  # Damped Least Squares
+            P = P - np.linalg.pinv(J_bar) @ J_bar  # Update null-space projector
+            # K = task.getK()                # Gain matrix
+            # FF = task.getFeedForwardVelocity()  # Feedforward (optional)
 
-            J_eff = J @ P
-            if np.linalg.matrix_rank(J_eff) > 0:
-                J_pinv = np.linalg.pinv(J_eff)
-                dq += J_pinv @ (K @ err + FF)
-                P = P @ (np.eye(dof) - J_pinv @ J_eff)  # Update null-space projector
+            # J_eff = J @ P
+            # if np.linalg.matrix_rank(J_eff) > 0:
+            #     J_pinv = np.linalg.pinv(J_eff)
+            #     dq += J_pinv @ (K @ err + FF)
+            #     P = P @ (np.eye(dof) - J_pinv @ J_eff)  # Update null-space projector
         return dq
 
     def visualize_goal(self, goal):

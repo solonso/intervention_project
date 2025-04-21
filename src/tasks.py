@@ -167,8 +167,8 @@ class Position3D(Task):
         self.J = np.zeros((3, self.num_joints))
         self.err = np.zeros((3, 1))
         self.link = link
-        self.FFVelocity = np.zeros((3, 1))
-        self.K = np.eye(3)
+        # self.FFVelocity = np.zeros((3, 1))
+        # self.K = np.eye(3)
         self.error_norm = []
 
     def update(self, robot):
@@ -180,6 +180,18 @@ class Position3D(Task):
         sigma = T[:3, 3].reshape(3, 1)
         self.err = self.getDesired() - sigma
         self.error_norm.append(np.linalg.norm(self.err))
+
+    # def __init__(self, name, desired, robot):
+    #     super().__init__(name, desired)
+    #     self.num_joints = robot.getDOF()
+    #     self.J = np.zeros((3, self.num_joints))  # linear velocity part
+    #     self.err = np.zeros((3, 1))
+
+    # def update(self, robot):
+    #     self.J = robot.getEEJacobian()[:3, :][0:3]  # linear part
+    #     sigma = robot.getEETransform()[:3, 3].reshape(3, 1)  # position
+    #     self.err = self.getDesired() - sigma  # error
+    #     self.error_norm.append(np.linalg.norm(self.err))
 
 
          
