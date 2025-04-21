@@ -1,4 +1,3 @@
-
 import math
 import numpy as np
 from scipy.spatial.transform import Rotation as R
@@ -156,7 +155,7 @@ class Manipulator:
         
         return np.vstack((Jv, Jw))
     
-    def jacobianLink(T, revolute, link): # Needed in Exercise 2
+    def jacobianLink(self,link): # Needed in Exercise 2
         '''
             Function builds a Jacobian for the end-effector of a robot,
             described by a list of kinematic transformations and a list of joint types.
@@ -169,30 +168,11 @@ class Manipulator:
             Returns:
             (Numpy array): end-effector Jacobian
         '''
+        
+        J_link = self.Jacobian_chain()
+        J_link[:, link:] = 0
 
-        # Code almost identical to the one from lab2_robotics ...
-
-        # initialize jacobian  
-        J = np.zeros((6, len(T)-1))  # number of joints  
-
-        # store target link transform  
-        T_n = T[link]  # transformation of selected link  
-        O_n = T_n[:3, 3]  # position of selected link  
-
-        # iterate joints up to target link  
-        for i in range(link):  
-            # extract z-axis and position  
-            z_i = T[i][:3, 2]  # joint z-axis  
-            O_i = T[i][:3, 3]  # joint position  
-
-            # check joint type  
-            rol = 1 if revolute[i] else 0  # revolute flag  
-
-            # compute jacobian  
-            J[:3, i] = rol * np.cross(z_i, (O_n - O_i)) + (1 - rol) * z_i  # linear velocity  
-            J[3:, i] = rol * z_i  # angular velocity  
-
-        return J
+        return J_link
 
     def getEETransform(self):
         """Get the end-effector transform from the chain."""
@@ -208,11 +188,11 @@ class Manipulator:
     def getDOF(self):
         return len(self.q)
 
-    def getLinkTransformation(self, link):
-        if link < len(self.transforms):
-            return self.transforms[link]
-        else:
-            raise IndexError("Link index out of bounds")
+    # def getLinkTransformation(self, link):
+    #     if link < len(self.transforms):
+    #         return self.transforms[link]
+    #     else:
+    #         raise IndexError("Link index out of bounds")
 
     def update(self, dq, dt):
         self.q += dq * dt
@@ -220,10 +200,10 @@ class Manipulator:
         self.T = self.kinematics_chain()
 
     def getLinkJacobian(self, link):
-        return self.jacobianLink(self.T, self.revolute, link)
+        return self.jacobianLink(link)
 
-    def getLinkTransformation2(self, link):
-        return self.T[link]
+    def getLinkTransformation(self, link):
+        return self.T[link-1]
 
 
 # Example usage:
@@ -233,4 +213,5 @@ if __name__ == "__main__":
     print("End-effector Transform:\n", arm.getEETransform())
     print("Jacobian (Analytical):\n", arm.getEEJacobian())
     print("Jacobian (Chain-based):\n", arm.jacobian_chain())
+
 

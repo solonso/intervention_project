@@ -6,6 +6,7 @@ from geometry_msgs.msg import PoseStamped
 from visualization_msgs.msg import Marker 
 from manipulator import Manipulator         
 from common import *
+from subtasks import Position3D
 
 class TaskPriority:
     def __init__(self):
