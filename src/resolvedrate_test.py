@@ -48,10 +48,6 @@ class ResolvedRateController:
         p.pose.orientation.x, p.pose.orientation.y, p.pose.orientation.z, p.pose.orientation.w = quat
         self.pose_EE_pub.publish(p)
 
-    # def DLS(self, A, damping):
-    #     x = A @ A.T
-    #     return A.T @ np.linalg.inv(x + damping**2 * np.identity(x.shape[0]))
-
     def send_velocity(self, velocities):
         msg = Float64MultiArray()
         msg.data = velocities.flatten().tolist()

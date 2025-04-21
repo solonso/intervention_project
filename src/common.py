@@ -65,44 +65,6 @@ def rotation_z(theta):
         [0, 0, 1, 0],
         [0, 0, 0, 1]
     ])
-def jacobianLink(T, revolute, link): # Needed in Exercise 2
-    '''
-        Function builds a Jacobian for the end-effector of a robot,
-        described by a list of kinematic transformations and a list of joint types.
-
-        Arguments:
-        T (list of Numpy array): list of transformations along the kinematic chain of the robot (from the base frame)
-        revolute (list of Bool): list of flags specifying if the corresponding joint is a revolute joint
-        link(integer): index of the link for which the Jacobian is computed
-
-        Returns:
-        (Numpy array): end-effector Jacobian
-    '''
-
-    # Code almost identical to the one from lab2_robotics ...
-
-    # initialize jacobian  
-    J = np.zeros((6, len(T)-1))  # number of joints  
-
-    # store target link transform  
-    T_n = T[link]  # transformation of selected link  
-    O_n = T_n[:3, 3]  # position of selected link  
-
-    # iterate joints up to target link  
-    for i in range(link):  
-        # extract z-axis and position  
-        z_i = T[i][:3, 2]  # joint z-axis  
-        O_i = T[i][:3, 3]  # joint position  
-
-        # check joint type  
-        rol = 1 if revolute[i] else 0  # revolute flag  
-
-        # compute jacobian  
-        J[:3, i] = rol * np.cross(z_i, (O_n - O_i)) + (1 - rol) * z_i  # linear velocity  
-        J[3:, i] = rol * z_i  # angular velocity  
-
-    return J
-
 
 def DLS(A, damping):
     """
@@ -116,11 +78,10 @@ def DLS(A, damping):
       The damped pseudo-inverse of matrix A.
     """
     # Compute A * A^T
-    ATA = A @ A.T
-    # Compute the damped inverse term
-    damped_inv = np.linalg.inv(ATA + damping**2 * np.identity(ATA.shape[0]))
-    # Return the DLS pseudo-inverse: A^T * (A A^T + lambda^2 I)^{-1}
-    return A.T @ damped_inv
+    A_mult = A@A.T
+    # DLS = A.T @ np.linalg.inv(A_mult + (damping**2 * np.eye((A @ A.T).shape[0])))
+    DLS = A.T @ np.linalg.inv(A_mult + (damping**2 * np.eye(A.shape[0])))
+    return DLS
 
  
 def robotPoints3D(T):
