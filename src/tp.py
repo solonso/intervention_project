@@ -55,6 +55,17 @@ class TaskPriority:
             #     J_pinv = np.linalg.pinv(J_eff)
             #     dq += J_pinv @ (K @ err + FF)
             #     P = P @ (np.eye(dof) - J_pinv @ J_eff)  # Update null-space projector
+
+            # Joint velocity limits
+            vmax= 0.3
+            vmin= -0.3
+            # Enforce the velocity limits on the computed joint velocities
+            for q in range(len(dq)):
+                if dq[q] < vmin:
+                    dq = scale(dq, vmin, q)
+                if dq[q] > vmax:
+                    dq = scale(dq, vmax, q)
+            dq = dq.reshape(4, 1)
         return dq
 
     def visualize_goal(self, goal):
@@ -98,40 +109,38 @@ class TaskPriority:
 def main():
     rospy.init_node('task_priority_node', anonymous=True)
     
-    # Initialize robot manipulator
     robot = Manipulator()
     robot.update(0.0, 0.0)
     
     resolver = TaskPriority()
+    last_time = rospy.Time.now()
 
-    # Initialize the Position3D task with the first goal.
-    # We assume Position3D has an attribute "desired" that holds its desired EE position.
     current_goal = resolver.goals[resolver.goal_idx].reshape(3, 1)
     task1 = Position3D("EE Position", current_goal, robot, link=4)
-    tasks = [task1]  # You can add more tasks (e.g., joint posture) as secondary tasks
+    tasks = [task1]
 
-    rate = rospy.Rate(20)  # 20 Hz control loop
-    dt = 1.0 / 20.0
+    rate = rospy.Rate(20)
 
     while not rospy.is_shutdown():
-        # Update task goal with current desired position
-        current_goal = resolver.goals[resolver.goal_idx].reshape(3, 1)
-        task1.sigma_d = current_goal  # Update desired position in the task
+        # Compute time step from system time
+        current_time = rospy.Time.now()
+        dt = (current_time - last_time).to_sec()
+        last_time = current_time
 
-        # Solve task priority controller for joint velocities
+        # Update task goal
+        current_goal = resolver.goals[resolver.goal_idx].reshape(3, 1)
+        task1.sigma_d = current_goal
+
         dq = resolver.solve_task_priority(tasks, robot)
         robot.update(dq, dt)
-        
-        # Publish joint velocity command
+
         vel_msg = Float64MultiArray()
         vel_msg.data = dq.flatten().tolist()
         resolver.vel_pub.publish(vel_msg)
-        
-        # Publish end-effector pose for visualization
+
         resolver.publish_EE_pose(robot)
         resolver.visualize_goal(current_goal)
 
-        # Check if the task error is below threshold
         error = task1.getError()
         print(error)
         if np.linalg.norm(error) < 0.01:
@@ -143,6 +152,7 @@ def main():
             resolver.wait_counter = 0
 
         rate.sleep()
+
 
 if __name__ == '__main__':
     try:

@@ -79,11 +79,33 @@ def DLS(A, damping):
       The damped pseudo-inverse of matrix A.
     """
     # Compute A * A^T
-    ATA = A @ A.T
-    # Compute the damped inverse term
-    damped_inv = np.linalg.inv(ATA + damping**2 * np.identity(ATA.shape[0]))
-    # Return the DLS pseudo-inverse: A^T * (A A^T + lambda^2 I)^{-1}
-    return A.T @ damped_inv
+    A_mult = A@A.T
+    # DLS = A.T @ np.linalg.inv(A_mult + (damping**2 * np.eye((A @ A.T).shape[0])))
+    DLS = A.T @ np.linalg.inv(A_mult + (damping**2 * np.eye(A.shape[0])))
+
+    return DLS# Implement the formula to compute the DLS of matrix A.
+
+def scale(dq, x, j):
+    """
+    Scale the elements of dq except the j-th element to a new value x.
+
+    Args:
+    dq (numpy.ndarray): The original array of values.
+    x (float): The new value to scale to.
+    j (int): The index of the element to be scaled.
+
+    Returns:
+    numpy.ndarray: The scaled array.
+    """
+    mask = np.ones_like(dq, dtype=bool)  # Create a mask of True values with the same shape as dq
+    mask[j] = False  # Set the j-th element to False
+ 
+    dq_rest = dq[mask]  # Extract all elements except the j-th element
+    for i in range(dq_rest.shape[0]):  # Scale each element
+        dq_rest[i] = (x * dq_rest[i]) / dq[j]
+
+    scaled_dq = np.insert(dq_rest, j, x)  # Insert the scaled value x at the j-th position
+    return scaled_dq
 
  
 def robotPoints3D(T):

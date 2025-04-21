@@ -531,8 +531,8 @@ class Manipulator:
         # For revolute joints, the angular part is often the joint axis.
         # Here we assume standard axes; adjust if your parallel joint set-up implies a different twist.
         Jw[:, 0] = [0, 0, 1]    # joint1 rotates about base z
-        Jw[:, 1] = [0, -1, 0]    # joint2 rotates about y in its own frame
-        Jw[:, 2] = [-1, 0, 0]    # joint3 rotates about y as well
+        Jw[:, 1] = [0, 0, 0]    # joint2 rotates about y in its own frame
+        Jw[:, 2] = [0, 0, 0]    # joint3 rotates about y as well
         Jw[:, 3] = [0, 0, 1]    # joint4 rotates about z (affecting orientation)
         
         return np.vstack((Jv, Jw))
