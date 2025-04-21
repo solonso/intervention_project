@@ -7,6 +7,7 @@ from visualization_msgs.msg import Marker
 import numpy as np
 from manipulator import Manipulator
 from scipy.spatial.transform import Rotation as R
+from common import *
 
 class ResolvedRateController:
     def __init__(self):
@@ -47,9 +48,9 @@ class ResolvedRateController:
         p.pose.orientation.x, p.pose.orientation.y, p.pose.orientation.z, p.pose.orientation.w = quat
         self.pose_EE_pub.publish(p)
 
-    def DLS(self, A, damping):
-        x = A @ A.T
-        return A.T @ np.linalg.inv(x + damping**2 * np.identity(x.shape[0]))
+    # def DLS(self, A, damping):
+    #     x = A @ A.T
+    #     return A.T @ np.linalg.inv(x + damping**2 * np.identity(x.shape[0]))
 
     def send_velocity(self, velocities):
         msg = Float64MultiArray()
@@ -60,14 +61,14 @@ class ResolvedRateController:
         # Initialize transformation
         self.manipulator.update(np.zeros((4, 1)), 0)
 
-        T = self.manipulator.kinematics() #
-        J = self.manipulator.Jacobian()
+        T = self.manipulator.kinematics_chain()[-1] #
+        J = self.manipulator.Jacobian_chain()
         J_pos = J[:3, :]
         pos = T[:3, 3].reshape(3, 1)
         goal = self.goals[self.goal_idx].reshape(3, 1)
         err = goal - pos
 
-        dq = self.DLS(J_pos, 0.1) @ err
+        dq = DLS(J_pos, 0.1) @ err
         s = np.max(np.abs(dq) / 0.1)
         if s > 1:
             dq = dq / s

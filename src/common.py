@@ -104,7 +104,7 @@ def jacobianLink(T, revolute, link): # Needed in Exercise 2
     return J
 
 
-def dls(A, damping):
+def DLS(A, damping):
     """
     Implements the Damped Least Squares (DLS) inverse.
     
