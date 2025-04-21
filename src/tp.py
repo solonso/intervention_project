@@ -3,9 +3,8 @@ import rospy
 import numpy as np
 from std_msgs.msg import Float64MultiArray
 from geometry_msgs.msg import PoseStamped
-from visualization_msgs.msg import Marker
-from tasks import Position3D, JointPositionN  # Your task definitions
-from manipulator import Manipulator        # Your updated manipulator class
+from visualization_msgs.msg import Marker 
+from manipulator import Manipulator         
 from common import *
 
 class TaskPriority:
@@ -146,98 +145,3 @@ if __name__ == '__main__':
         main()
     except rospy.ROSInterruptException:
         pass
-
-
-# #!/usr/bin/env python
-# import rospy
-# import numpy as np
-# from std_msgs.msg import Float64MultiArray
-# from geometry_msgs.msg import PoseStamped
-# from visualization_msgs.msg import Marker
-# from tasks import Position3D, JointPositionN
-# from manipulator import Manipulator  # Updated path if renamed
-
-# class TaskPriority:
-#     def __init__(self):
-        
-#         self.goals = [
-#             np.array([0.1853, 0.1502, -0.1230]),
-#             np.array([0.1701, 0.1561, -0.161]),
-#             np.array([0.20, 0.1968, -0.1000]),
-#             np.array([0.0656, 0.1760, -0.055]),
-#         ]
-
-#         self.goal_idx = 0
-#         self.wait_counter = 0
-#         self.goal_wait_steps = 100
-
-#         # Publishers
-#         self.vel_pub = rospy.Publisher(
-#             "/swiftpro/joint_velocity_controller/command", 
-#             Float64MultiArray, queue_size=10
-#         )
-#         self.pose_EE_pub = rospy.Publisher('pose_EE', PoseStamped, queue_size=10)
-#         self.goal_pub = rospy.Publisher('goal', PoseStamped, queue_size=10)
-#         self.marker_pub = rospy.Publisher('visualization_marker', Marker, queue_size=10)
-
-#     def solve_task_priority(self, tasks, robot):
-#         """
-#         Solve inverse kinematics using task-priority control.
-#         """
-#         dof = robot.q.shape[0]
-#         dq = np.zeros((dof, 1))
-#         P = np.eye(dof)  # Initial null-space projector
-
-#         for task in tasks:
-#             task.update(robot)
-#             J = task.getJacobian()         # Task Jacobian (6xN)
-#             err = task.getError()          # Task error (6x1 or 3x1)
-#             K = task.getK()                # Gain matrix
-#             FF = task.getFeedForwardVelocity()  # Feedforward (optional)
-
-#             J_eff = J @ P
-#             if np.linalg.matrix_rank(J_eff) > 0:
-#                 J_pinv = np.linalg.pinv(J_eff)
-#                 dq += J_pinv @ (K @ err + FF)
-#                 P = P @ (np.eye(dof) - J_pinv @ J_eff)  # Update projector
-#         return dq
-
-# def main():
-#     rospy.init_node('task_priority_node', anonymous=True)
-
-#     # Initialize the manipulator with default joint angles
-#     robot = Manipulator()
-#     robot.update(0.0, 0.0)
-#     # Task 1: End-effector position control
-#     desired_pos = np.array([[0.3], [0.2], [0.1]])  # [x, y, z]
-#     task1 = Position3D("EE Position", desired_pos, robot, link=3)
-
-#     # Task 2 (optional): Joint centering task
-#     # desired_joints = np.zeros((robot.q.shape[0], 1))
-#     # task2 = JointPositionN("Joint Centering", desired_joints, robot)
-
-#     tasks = [task1]  # Add task2 for secondary priority
-
-#     resolver = TaskPriority()
-#     rate = rospy.Rate(20)
-#     dt = 1.0 / 20.0
-
-#     while not rospy.is_shutdown():
-#         dq = resolver.solve_task_priority(tasks, robot)
-#         robot.update(dq, dt)
-
-#         # Publish joint velocities
-#         msg = Float64MultiArray()
-#         msg.data = dq.flatten().tolist()
-#         resolver.vel_pub.publish(msg)
-
-#         # Optional: Publish EE pose and goal pose
-#         # You could format this using robot.getEETransform()
-
-#         rate.sleep()
-
-# if __name__ == '__main__':
-#     try:
-#         main()
-#     except rospy.ROSInterruptException:
-#         pass
