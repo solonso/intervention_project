@@ -25,6 +25,12 @@ class TaskPriority:
         self.wait_counter = 0
         self.goal_wait_steps = 100
 
+        ### error log ###
+        self.error_log = []
+
+        rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
+
+
         rospy.Subscriber('/swiftpro/joint_states', JointState, self.joint_state_callback)
 
         self.vel_pub = rospy.Publisher("/swiftpro/joint_velocity_controller/command", Float64MultiArray, queue_size=10)
@@ -34,6 +40,11 @@ class TaskPriority:
         
         self.control_timer = rospy.Timer(rospy.Duration(0.05), self.control_loop)
         self.visualizer = rospy.Publisher("/vis_goal_n_pose",Float64MultiArray,queue_size=1)
+    
+    def save_error_log(self):
+        np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", self.error_log, delimiter=",")
+        rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
+
 
     def joint_state_callback(self, data):
         if data.name == ['swiftpro/joint1', 'swiftpro/joint2', 'swiftpro/joint3', 'swiftpro/joint4']:
@@ -60,7 +71,7 @@ class TaskPriority:
 
     def control_loop(self, event):
         current_goal = self.goals[self.goal_idx].reshape(3, 1)
-        task = Position3D("EE Position", current_goal, link=3)
+        task = Position3D("EE Position", current_goal, link=4)
         dq = self.solve_task_priority([task])
 
         self.q += (1.0 / 20.0) * dq
@@ -75,7 +86,12 @@ class TaskPriority:
 
         error = task.getError()
         print(error)
-        if np.linalg.norm(error) < 0.01:
+        err_norm = np.linalg.norm(error)
+
+        ### error log ###
+        self.error_log.append(err_norm)
+
+        if err_norm < 0.01:
             self.wait_counter += 1
             if self.wait_counter >= self.goal_wait_steps:
                 self.goal_idx = (self.goal_idx + 1) % len(self.goals)

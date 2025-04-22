@@ -226,7 +226,7 @@ class Manipulator:
         return self.jacobianLink(link)
 
     def getLinkTransformation(self, link):
-        return self.T[link]
+        return self.T[link-1]
 
 
 # Example usage:
