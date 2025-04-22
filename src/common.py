@@ -1,6 +1,28 @@
 import numpy as np
 
 
+def scale(dq, x, j):
+    """
+    Scale the elements of dq except the j-th element to a new value x.
+
+    Args:
+    dq (numpy.ndarray): The original array of values.
+    x (float): The new value to scale to.
+    j (int): The index of the element to be scaled.
+
+    Returns:
+    numpy.ndarray: The scaled array.
+    """
+    mask = np.ones_like(dq, dtype=bool)  # Create a mask of True values with the same shape as dq
+    mask[j] = False  # Set the j-th element to False
+ 
+    dq_rest = dq[mask]  # Extract all elements except the j-th element
+    for i in range(dq_rest.shape[0]):  # Scale each element
+        dq_rest[i] = (x * dq_rest[i]) / dq[j]
+
+    scaled_dq = np.insert(dq_rest, j, x)  # Insert the scaled value x at the j-th position
+    return scaled_dq
+
 def rotZ(angle):
     c = np.cos(angle)
     s = np.sin(angle)

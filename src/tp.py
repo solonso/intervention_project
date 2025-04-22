@@ -7,10 +7,14 @@ from visualization_msgs.msg import Marker
 from manipulator import Manipulator         
 from common import *
 from subtasks import Position3D
+from sensor_msgs.msg import JointState
+from scipy.spatial.transform import Rotation as R
 
 class TaskPriority:
     def __init__(self):
-        # Define a set of goal positions (in [x,y,z] in the manipulator base frame)
+        self.robot = Manipulator()
+        self.q = self.robot.q
+
         self.goals = [
             np.array([0.1853, 0.1502, -0.1230]),
             np.array([0.1701, 0.1561, -0.161]),
@@ -21,51 +25,45 @@ class TaskPriority:
         self.wait_counter = 0
         self.goal_wait_steps = 100
 
-        # Initialize publishers for joint commands, EE pose, goal pose, and visualization marker
-        self.vel_pub = rospy.Publisher("/swiftpro/joint_velocity_controller/command", 
-                                       Float64MultiArray, queue_size=10)
+        rospy.Subscriber('/swiftpro/joint_states', JointState, self.joint_state_callback)
+
+        self.vel_pub = rospy.Publisher("/swiftpro/joint_velocity_controller/command", Float64MultiArray, queue_size=10)
         self.pose_EE_pub = rospy.Publisher('pose_EE', PoseStamped, queue_size=10)
         self.goal_pub = rospy.Publisher('goal', PoseStamped, queue_size=10)
         self.marker_pub = rospy.Publisher('visualization_marker', Marker, queue_size=10)
 
-    def solve_task_priority(self, tasks, robot):
-        """
-        Solve inverse kinematics using task-priority control.
-        Each task computes its own error, desired velocity, etc.
-        """
+        self.control_timer = rospy.Timer(rospy.Duration(0.05), self.control_loop)
 
-        T = robot.kinematics_chain()
-        J = robot.Jacobian_chain()
-        dof = robot.q.shape[0]
-        dq = np.zeros((dof, 1))
-        P = np.eye(dof)  # Initial null-space projector
+    def joint_state_callback(self, data):
+        if data.name == ['swiftpro/joint1', 'swiftpro/joint2', 'swiftpro/joint3', 'swiftpro/joint4']:
+            q = np.array(data.position).reshape(4, 1)
+            self.q = q
+            self.robot.update_joints(q)
 
+    def solve_task_priority(self, tasks):
+        P = np.eye(self.robot.getDOF())
+        dq = np.zeros((self.robot.getDOF(), 1))
+        self.robot.update(0.0, 0.0)
         for task in tasks:
-            task.update(robot)  # Update task data from the robot state
-            J = task.getJacobian()         # Task Jacobian (6xN or 3xN)
-            err = task.getError()          # Task error (6x1 or 3x1)
-            K = task.getK()                # Gain matrix
-            FF = task.getFeedForwardVelocity()  # Feedforward (optional)
+            task.update(self.robot)
+            J = task.getJacobian()
+            err = task.getError()
+            J_bar = J @ P
+            J_DLS = DLS(J_bar, 0.1)
+            J_pinv = np.linalg.pinv(J_bar)
+            dq += J_DLS @ (err - J @ dq)
+            P -= J_pinv @ J_bar
 
-            J_eff = J @ P
-            if np.linalg.matrix_rank(J_eff) > 0:
-                J_pinv = np.linalg.pinv(J_eff)
-                dq += J_pinv @ (K @ err + FF)
-                P = P @ (np.eye(dof) - J_pinv @ J_eff)  # Update null-space projector
-        return dq
+        dq = np.clip(dq, -0.3, 0.3)
+        return dq.reshape(4, 1)
 
     def visualize_goal(self, goal):
-        """
-        Publish goal as a PoseStamped and as a Marker for visualization.
-        """
-        # Publish PoseStamped for the goal position
         pose = PoseStamped()
         pose.header.frame_id = "swiftpro/manipulator_base_link"
         pose.header.stamp = rospy.Time.now()
         pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = goal.flatten()
         self.goal_pub.publish(pose)
 
-        # Publish a small sphere marker at the goal location
         marker = Marker()
         marker.header.frame_id = "swiftpro/manipulator_base_link"
         marker.header.stamp = rospy.Time.now()
@@ -77,13 +75,8 @@ class TaskPriority:
         marker.color.a = 1.0
         self.marker_pub.publish(marker)
 
-    def publish_EE_pose(self, robot):
-        """
-        Publish the current end-effector pose as a PoseStamped.
-        """
-        T = robot.getEETransform()
-        # Compute quaternion from rotation matrix (using scipy)
-        from scipy.spatial.transform import Rotation as R
+    def publish_EE_pose(self):
+        T = self.robot.getEETransform()
         quat = R.from_matrix(T[:3, :3]).as_quat()
         p = PoseStamped()
         p.header.frame_id = "swiftpro/manipulator_base_link"
@@ -92,54 +85,34 @@ class TaskPriority:
         p.pose.orientation.x, p.pose.orientation.y, p.pose.orientation.z, p.pose.orientation.w = quat
         self.pose_EE_pub.publish(p)
 
-def main():
-    rospy.init_node('task_priority_node', anonymous=True)
-    
-    # Initialize robot manipulator
-    robot = Manipulator()
-    robot.update(0.0, 0.0)
-    
-    resolver = TaskPriority()
+    def control_loop(self, event):
+        current_goal = self.goals[self.goal_idx].reshape(3, 1)
+        task = Position3D("EE Position", current_goal, link=3)
+        dq = self.solve_task_priority([task])
 
-    # Initialize the Position3D task with the first goal.
-    # We assume Position3D has an attribute "desired" that holds its desired EE position.
-    current_goal = resolver.goals[resolver.goal_idx].reshape(3, 1)
-    task1 = Position3D("EE Position", current_goal, robot, link=4)
-    tasks = [task1]  # You can add more tasks (e.g., joint posture) as secondary tasks
+        self.q += (1.0 / 20.0) * dq
+        self.robot.update_joints(self.q)
+        self.publish_EE_pose()
+        self.visualize_goal(current_goal)
 
-    rate = rospy.Rate(20)  # 20 Hz control loop
-    dt = 1.0 / 20.0
-
-    while not rospy.is_shutdown():
-        # Update task goal with current desired position
-        current_goal = resolver.goals[resolver.goal_idx].reshape(3, 1)
-        task1.sigma_d = current_goal  # Update desired position in the task
-
-        # Solve task priority controller for joint velocities
-        dq = resolver.solve_task_priority(tasks, robot)
-        robot.update(dq, dt)
-        
-        # Publish joint velocity command
-        vel_msg = Float64MultiArray()
-        vel_msg.data = dq.flatten().tolist()
-        resolver.vel_pub.publish(vel_msg)
-        
-        # Publish end-effector pose for visualization
-        resolver.publish_EE_pose(robot)
-        resolver.visualize_goal(current_goal)
-
-        # Check if the task error is below threshold
-        error = task1.getError()
+        error = task.getError()
         print(error)
         if np.linalg.norm(error) < 0.01:
-            resolver.wait_counter += 1
-            if resolver.wait_counter >= resolver.goal_wait_steps:
-                resolver.goal_idx = (resolver.goal_idx + 1) % len(resolver.goals)
-                resolver.wait_counter = 0
+            self.wait_counter += 1
+            if self.wait_counter >= self.goal_wait_steps:
+                self.goal_idx = (self.goal_idx + 1) % len(self.goals)
+                self.wait_counter = 0
         else:
-            resolver.wait_counter = 0
+            self.wait_counter = 0
 
-        rate.sleep()
+        msg = Float64MultiArray()
+        msg.data = dq.flatten().tolist()
+        self.vel_pub.publish(msg)
+
+def main():
+    rospy.init_node('task_priority_node', anonymous=True)
+    TaskPriority()
+    rospy.spin()
 
 if __name__ == '__main__':
     try:

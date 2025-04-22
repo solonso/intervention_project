@@ -100,14 +100,43 @@ class Manipulator:
         T4 = rotation_z(theta4) @ transZ(self.d3)
 
         # Build transformation chain:
-        transforms = [base_to_link]
-        current_tf = base_to_link
-        for tf in [T1, T2, T3, T4]:
+        transforms = [T1]
+        current_tf = T1
+        for tf in [T2, T3, T4]:
             current_tf = current_tf @ tf
             transforms.append(current_tf)
         self.transforms = transforms
         return self.transforms
     
+    # def kinematics_chain(self):
+    #     """Compute the transformation chain based on joint angles."""
+    #     theta, theta2, theta3, theta4 = self.theta, self.theta2, self.theta3, self.theta4
+
+    #     # Joint transforms
+    #     T1 = (rotation_z(theta) 
+    #         @ transX(self.a1) 
+    #         @ rotation_x(-math.pi/2) 
+    #         @ transY(self.d1))
+
+    #     T2 = (transX(-self.d2 * np.sin(theta2)) 
+    #         @ transY(self.d2 * np.cos(theta2)))
+
+    #     T3 = (transX(self.a2 * np.cos(theta3)) 
+    #         @ transY(self.a2 * np.sin(theta3)) 
+    #         @ rotation_x(math.pi/2) 
+    #         @ transX(self.a3))
+
+    #     T4 = rotation_z(theta4) @ transZ(self.d3)
+
+    #     # Build transformation chain without base_to_link
+    #     transforms = [T1]
+    #     current_tf = np.eye(4)
+    #     for tf in [T2, T3, T4]:
+    #         current_tf = current_tf @ tf
+    #         transforms.append(current_tf)
+
+    #     self.transforms = transforms
+    #     return self.transforms
 
     def Jacobian_chain(self):
         """
@@ -149,8 +178,8 @@ class Manipulator:
         # For revolute joints, the angular part is often the joint axis.
         # Here we assume standard axes; adjust if your parallel joint set-up implies a different twist.
         Jw[:, 0] = [0, 0, 1]    # joint1 rotates about base z
-        Jw[:, 1] = [0, -1, 0]    # joint2 rotates about y in its own frame
-        Jw[:, 2] = [-1, 0, 0]    # joint3 rotates about y as well
+        Jw[:, 1] = [0, 0, 0]    # joint2 rotates about y in its own frame
+        Jw[:, 2] = [0, 0, 0]    # joint3 rotates about y as well
         Jw[:, 3] = [0, 0, 1]    # joint4 rotates about z (affecting orientation)
         
         return np.vstack((Jv, Jw))
@@ -180,19 +209,13 @@ class Manipulator:
 
     def getEEJacobian(self):
         """Return the analytical Jacobian (using your closed-form computation)."""
-        return self.Jacobian()
+        return self.Jacobian()[:,-1]
 
     def getJointPos(self, joint):
         return self.q[joint]
 
     def getDOF(self):
         return len(self.q)
-
-    # def getLinkTransformation(self, link):
-    #     if link < len(self.transforms):
-    #         return self.transforms[link]
-    #     else:
-    #         raise IndexError("Link index out of bounds")
 
     def update(self, dq, dt):
         self.q += dq * dt
@@ -203,7 +226,7 @@ class Manipulator:
         return self.jacobianLink(link)
 
     def getLinkTransformation(self, link):
-        return self.T[link-1]
+        return self.T[link]
 
 
 # Example usage:
