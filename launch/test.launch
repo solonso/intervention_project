@@ -4,9 +4,9 @@
     <include file="$(find intervention_project)/launch/swiftpro_basic.launch" />
     
     <!-- Visualization -->
-    <node name="visualization" pkg="intervention_project" type="visualize_node.py" output="screen"/>
+    <!-- <node name="visualization" pkg="intervention_project" type="visualize_node.py" output="screen"/> -->
 
     <!-- TP -->
-    <node name="task_priority" pkg="intervention_project" type="tp.py" output="screen"/>
+    <!-- <node name="task_priority" pkg="intervention_project" type="tp.py" output="screen"/> -->
 
 </launch>

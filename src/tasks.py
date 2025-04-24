@@ -70,3 +70,7 @@ class Task:
     # 3f method to get the gain matrix K
     def getK(self):
         return self.K
+    
+    # activate the task
+    def isActive(self):
+        return self.active

@@ -22,6 +22,7 @@ class Manipulator:
         self.d2 = 0.142
         self.d3 = 0.0722
         self.tool_drop = 0.0385
+        # self.tool_drop = 0.0
 
         # Revolute joints: All four joints are revolute
         self.revolute = [True, True, True, True]
@@ -60,8 +61,8 @@ class Manipulator:
             [           0.0,  d2 * sin2       , -a2 * cos3      , 0]
         ])
         Jw = np.array([
-            [0, 0, 0, 0],
-            [0, 0, 0, 0],
+            [0, 0, -1, 0],
+            [0, -1, 0, 0],
             [1, 0, 0, 1]
         ])
         return np.vstack((Jv, Jw))
@@ -212,7 +213,7 @@ class Manipulator:
         return self.Jacobian()[:,-1]
 
     def getJointPos(self, joint):
-        return self.q[joint]
+        return self.q[joint,0]
 
     def getDOF(self):
         return len(self.q)

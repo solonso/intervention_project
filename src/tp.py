@@ -6,7 +6,7 @@ from geometry_msgs.msg import PoseStamped
 from visualization_msgs.msg import Marker 
 from manipulator import Manipulator         
 from common import *
-from subtasks import Position3D
+from subtasks import *
 from sensor_msgs.msg import JointState
 from scipy.spatial.transform import Rotation as R 
 
@@ -21,9 +21,17 @@ class TaskPriority:
             np.array([0.20,   0.1968, -0.1000]),
             np.array([0.0656, 0.1760, -0.055])
         ]
+
+        # self.goals = [
+        #     np.array([0.1853, 0.1502, -0.1230, np.pi/2]),
+        #     np.array([0.1701, 0.1561, -0.161, np.pi/2]),
+        #     np.array([0.20,   0.1968, -0.1000, np.pi/2]),
+        #     np.array([0.0656, 0.1760, -0.055, np.pi/2])
+        # ]
+
         self.goal_idx = 0
         self.wait_counter = 0
-        self.goal_wait_steps = 100
+        self.goal_wait_steps = 150
 
         ### error log ###
         self.error_log = []
@@ -57,22 +65,37 @@ class TaskPriority:
         dq = np.zeros((self.robot.getDOF(), 1))
         self.robot.update(0.0, 0.0)
         for task in tasks:
-            task.update(self.robot)
-            J = task.getJacobian()
-            err = task.getError()
-            J_bar = J @ P
-            J_DLS = DLS(J_bar, 0.1)
-            J_pinv = np.linalg.pinv(J_bar)
-            dq += J_DLS @ (err - J @ dq)
-            P -= J_pinv @ J_bar
+            if task.isActive():
+                task.update(self.robot)
+                J = task.getJacobian()
+                err = task.getError()
+                J_bar = J @ P
+                J_DLS = DLS(J_bar, 0.1)
+                J_pinv = np.linalg.pinv(J_bar)
+                dq += J_DLS @ (err - J @ dq)
+                P -= J_pinv @ J_bar
 
         dq = np.clip(dq, -0.3, 0.3)
         return dq.reshape(4, 1)
 
     def control_loop(self, event):
         current_goal = self.goals[self.goal_idx].reshape(3, 1)
-        task = Position3D("EE Position", current_goal, link=4)
-        dq = self.solve_task_priority([task])
+        # current_goal = self.goals[self.goal_idx].reshape(4, 1)
+        tasks = [
+            JointLimits(
+                "Joint 1 limit",
+                np.array([-0.5, 0.5]),
+                np.array([0.01, 0.04]),
+                0,         # joint_num
+                self.robot
+            ),
+
+            Position3D("EE Position", current_goal, self.robot, link=4),
+            # Orientation3D("end effector orientation", np.array([0]), self.robot, link=4), 
+            # Configuration3D("joint configuration", current_goal, self.robot, link=4),
+            # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=3)  # Ensure shape (1,1)
+        ]
+        dq = self.solve_task_priority(tasks)
 
         self.q += (1.0 / 20.0) * dq
         self.robot.update_joints(self.q)
@@ -81,10 +104,13 @@ class TaskPriority:
         # self.visualizer.publish(msg)
         T = self.robot.getEETransform()
         goal = current_goal.flatten() 
-        msg = Float64MultiArray(data=goal)
+        # msg = Float64MultiArray(data=goal)
+        pose = T[:3, 3]
+        msg = Float64MultiArray(data=np.concatenate((goal, pose)).tolist())
+
         self.visualizer.publish(msg)
 
-        error = task.getError()
+        error = tasks[0].getError()
         print(error)
         err_norm = np.linalg.norm(error)
 
