@@ -1,45 +1,41 @@
 #!/usr/bin/env python
 
 import rospy
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import Point,Pose
 from visualization_msgs.msg import Marker
-from scipy.spatial.transform import Rotation as R
+from geometry_msgs.msg import PoseStamped
 from std_msgs.msg import Float64MultiArray
+from scipy.spatial.transform import Rotation as R
 import numpy as np
 
 class Visualizer:
-    def __init__(self): 
+    def __init__(self):
         rospy.init_node('trajectory_visualizer', anonymous=True)
-        # self.robot = robot
-        self.marker_pub = rospy.Publisher("/visualization_marker", Marker, queue_size=1)
-        self.goal_pub = rospy.Publisher("/goal", PoseStamped, queue_size=1)
-        # self.pose_EE_pub = rospy.Publisher("/pose_EE", PoseStamped, queue_size=1)
+
+        self.traj_marker_pub = rospy.Publisher("/ee_trajectory_marker", Marker, queue_size=1)
+        self.ee_marker_pub = rospy.Publisher("/ee_marker", Marker, queue_size=1)
+        self.goal_marker_pub = rospy.Publisher("/goal_marker", Marker, queue_size=1)
+        self.axes_pub = rospy.Publisher("/ee_axes", PoseStamped, queue_size=1)
+
+        self.traj_points = []
         rospy.Subscriber("/vis_goal_n_pose", Float64MultiArray, self.vis_cb, queue_size=1)
-   
+
     def vis_cb(self, msg):
         data = np.array(msg.data)
-        goal = data[:3]
-        # T = data[3:19].reshape(4, 4)
-        self.visualize_goal(goal)
-        # self.publish_EE_pose(T)
+        if len(data) < 19:
+            return
 
+        goal = data[0:3]
+        T = data[3:19].reshape(4, 4)
+        ee_pos = T[:3, 3]
+
+        self.visualize_goal(goal)
+        self.plot_ee_sphere(ee_pos)
+        self.update_trajectory(ee_pos)
+        self.publish_ee_pose(T)
 
     def visualize_goal(self, goal):
         goal = np.array(goal).flatten()
-
-        # PoseStamped goal
-        pose = PoseStamped()
-        pose.header.frame_id = "swiftpro/manipulator_base_link"
-        pose.header.stamp = rospy.Time.now()
-        pose.pose.position.x = goal[0]
-        pose.pose.position.y = goal[1]
-        pose.pose.position.z = goal[2]
-        pose.pose.orientation.x = 0.0
-        pose.pose.orientation.y = 0.0
-        pose.pose.orientation.z = 0.0
-        pose.pose.orientation.w = 1.0
-        self.goal_pub.publish(pose)
-
         # Marker goal
         marker = Marker()
         marker.header.frame_id = "swiftpro/manipulator_base_link"
@@ -61,20 +57,61 @@ class Visualizer:
         marker.color.b = 0.0
         marker.color.a = 1.0
         marker.lifetime = rospy.Duration(0)
-        self.marker_pub.publish(marker)
+        self.goal_marker_pub.publish(marker)
 
-    # TODO: Need Revisions
-    # def publish_EE_pose(self,T):  
-    #     # T = self.robot.getEETransform()
-    #     quat = R.from_matrix(T[:3, :3]).as_quat()
-    #     quat /= np.linalg.norm(quat)
-    #     p = PoseStamped()
-    #     p.header.frame_id = "swiftpro/manipulator_base_link"
-    #     p.header.stamp = rospy.Time.now()
-    #     p.pose.position.x, p.pose.position.y, p.pose.position.z = T[0, 3], T[1, 3], T[2, 3]
-    #     p.pose.orientation.x, p.pose.orientation.y, p.pose.orientation.z, p.pose.orientation.w = quat
-    #     self.pose_EE_pub.publish(p)
+    def plot_ee_sphere(self, ee_pos):
+        m = Marker()
+        m.header.frame_id = "swiftpro/manipulator_base_link"
+        m.header.stamp = rospy.Time.now()
+        m.ns = "ee_point"
+        m.id = 1
+        m.type = Marker.SPHERE
+        m.action = Marker.ADD
+        m.pose.position.x = ee_pos[0]
+        m.pose.position.y = ee_pos[1]
+        m.pose.position.z = ee_pos[2]
+        m.pose.orientation.w = 1.0
+        m.color.r = 0.0
+        m.color.g = 0.0
+        m.color.b = 1.0
+        m.color.a = 1.0
+        self.ee_marker_pub.publish(m)
 
+    def update_trajectory(self, ee_pos):
+        p = Point(x=ee_pos[0], y=ee_pos[1], z=ee_pos[2])
+        self.traj_points.append(p)
+
+        marker = Marker()
+        marker.header.frame_id = "swiftpro/manipulator_base_link"
+        marker.header.stamp = rospy.Time.now()
+        marker.ns = "trajectory"
+        marker.id = 2
+        marker.type = Marker.LINE_STRIP
+        marker.action = Marker.ADD
+        marker.points = self.traj_points
+        marker.scale.x = 0.0005
+        marker.color.r = 0.0
+        marker.color.g = 1.0
+        marker.color.b = 0.0
+        marker.color.a = 1.0
+        self.traj_marker_pub.publish(marker)
+
+    def publish_ee_pose(self, T):
+        p = PoseStamped()
+        p.header.frame_id = "swiftpro/manipulator_base_link"
+        p.header.stamp = rospy.Time.now()
+        
+        p.pose.position.x = T[0, 3]
+        p.pose.position.y = T[1, 3]
+        p.pose.position.z = T[2, 3]
+
+        rot = R.from_matrix(T[:3, :3])
+        quat = rot.as_quat()
+        p.pose.orientation.x = quat[0]
+        p.pose.orientation.y = quat[1]
+        p.pose.orientation.z = quat[2]
+        p.pose.orientation.w = quat[3] 
+        self.axes_pub.publish(p)
 if __name__ == '__main__':
-    vis = Visualizer()
+    Visualizer()
     rospy.spin()

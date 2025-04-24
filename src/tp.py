@@ -42,7 +42,7 @@ class TaskPriority:
         rospy.Subscriber('/swiftpro/joint_states', JointState, self.joint_state_callback)
 
         self.vel_pub = rospy.Publisher("/swiftpro/joint_velocity_controller/command", Float64MultiArray, queue_size=10)
-        # self.pose_EE_pub = rospy.Publisher('pose_EE', PoseStamped, queue_size=10)
+        self.pose_EE_pub = rospy.Publisher('pose_EE', PoseStamped, queue_size=10)
         # self.goal_pub = rospy.Publisher('goal', PoseStamped, queue_size=10)
         # self.marker_pub = rospy.Publisher('visualization_marker', Marker, queue_size=10)
         
@@ -82,32 +82,29 @@ class TaskPriority:
         current_goal = self.goals[self.goal_idx].reshape(3, 1)
         # current_goal = self.goals[self.goal_idx].reshape(4, 1)
         tasks = [
-            JointLimits(
-                "Joint 1 limit",
-                np.array([-0.5, 0.5]),
-                np.array([0.01, 0.04]),
-                0,         # joint_num
-                self.robot
-            ),
+            # JointLimits(
+            #     "Joint 1 limit",
+            #     np.array([-0.5, 0.5]),
+            #     np.array([0.01, 0.04]),
+            #     0,         # joint_num
+            #     self.robot
+            # ),
 
             Position3D("EE Position", current_goal, self.robot, link=4),
             # Orientation3D("end effector orientation", np.array([0]), self.robot, link=4), 
             # Configuration3D("joint configuration", current_goal, self.robot, link=4),
             # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=3)  # Ensure shape (1,1)
         ]
+        
         dq = self.solve_task_priority(tasks)
 
         self.q += (1.0 / 20.0) * dq
-        self.robot.update_joints(self.q)
-        # self.visualizer.publish()
-        # msg = Float64MultiArray(data=[current_goal,self.robot.getEETransform])
-        # self.visualizer.publish(msg)
+        self.robot.update_joints(self.q) 
+    
         T = self.robot.getEETransform()
         goal = current_goal.flatten() 
-        # msg = Float64MultiArray(data=goal)
-        pose = T[:3, 3]
-        msg = Float64MultiArray(data=np.concatenate((goal, pose)).tolist())
-
+        T_flat = T.flatten()
+        msg = Float64MultiArray(data=np.concatenate((goal, T_flat)).tolist())
         self.visualizer.publish(msg)
 
         error = tasks[0].getError()
@@ -131,6 +128,7 @@ class TaskPriority:
 
 def main():
     rospy.init_node('task_priority_node', anonymous=True)
+    rospy.sleep(1)
     TaskPriority()
     rospy.spin()
 

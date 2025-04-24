@@ -3,10 +3,14 @@
     <!-- Basic robot and sensor config -->
     <include file="$(find intervention_project)/launch/swiftpro_basic.launch" />
     
-    <!-- Visualization -->
-    <!-- <node name="visualization" pkg="intervention_project" type="visualize_node.py" output="screen"/> -->
+    
+    <!-- Launch scripts
+    <node name="resolve_rate" pkg="intervention_project" type="resolvedrate_test.py" output="screen"> -->
 
     <!-- TP -->
-    <!-- <node name="task_priority" pkg="intervention_project" type="tp.py" output="screen"/> -->
+    <node name="task_priority" pkg="intervention_project" type="tp.py" output="screen"/>
+    
+    <!-- Visualization -->
+    <node name="visualization" pkg="intervention_project" type="visualize_node.py" output="screen"/>
 
 </launch>

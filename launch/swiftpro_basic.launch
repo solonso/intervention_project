@@ -7,9 +7,6 @@
     <arg name="graphics_resolution" default="1200 800"/>
     <arg name="graphics_quality" default="high"/>
 
-    <!-- Launch scripts
-    <node name="resolve_rate" pkg="intervention_project" type="resolvedrate_test.py" output="screen"> -->
-
 
     <!-- Namespace with robot name -->
     <group ns="$(arg robot_name)">
