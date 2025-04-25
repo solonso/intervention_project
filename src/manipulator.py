@@ -70,7 +70,7 @@ class Manipulator:
     def update_joints(self, q):
         self.q = q
         self.theta, self.theta2, self.theta3, self.theta4 = q.flatten()
-        self.transforms = self.kinematics_chain()
+        self.transforms = self.kinematics()
 
     def kinematics_chain(self):
         """Compute the transformation chain based on joint angles."""

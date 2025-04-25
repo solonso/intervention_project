@@ -58,7 +58,7 @@ class TaskPriority:
         if data.name == ['swiftpro/joint1', 'swiftpro/joint2', 'swiftpro/joint3', 'swiftpro/joint4']:
             q = np.array(data.position).reshape(4, 1)
             self.q = q
-            self.robot.update_joints(q)
+            #self.robot.update_joints(q)
 
     def solve_task_priority(self, tasks):
         P = np.eye(self.robot.getDOF())
@@ -70,12 +70,12 @@ class TaskPriority:
                 J = task.getJacobian()
                 err = task.getError()
                 J_bar = J @ P
-                J_DLS = DLS(J_bar, 0.1)
+                J_DLS = DLS(J_bar, 0.01)
                 J_pinv = np.linalg.pinv(J_bar)
                 dq += J_DLS @ (err - J @ dq)
                 P -= J_pinv @ J_bar
 
-        dq = np.clip(dq, -0.3, 0.3)
+        dq *= 0.5 #np.clip(dq, -0.3, 0.3)
         return dq.reshape(4, 1)
 
     def control_loop(self, event):
@@ -96,10 +96,11 @@ class TaskPriority:
             # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=3)  # Ensure shape (1,1)
         ]
         
+        self.robot.update_joints(self.q)
         dq = self.solve_task_priority(tasks)
 
-        self.q += (1.0 / 20.0) * dq
-        self.robot.update_joints(self.q) 
+        #self.q += (1.0 / 20.0) * dq
+        #self.robot.update_joints(dq) 
     
         T = self.robot.getEETransform()
         goal = current_goal.flatten() 
