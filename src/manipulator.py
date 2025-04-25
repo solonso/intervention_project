@@ -31,10 +31,10 @@ class Manipulator:
         theta, theta2, theta3, theta4 = self.theta, self.theta2, self.theta3, self.theta4
         a2, d2, a13, tool_drop = self.a2, self.d2, self.a13, self.tool_drop
 
-        val = a13 - d2 * np.sin(theta2) + a2 * np.cos(theta3)
-        x = val * np.cos(theta)
-        y = val * np.sin(theta)
-        z = -(tool_drop + d2 * np.cos(theta2) + a2 * np.sin(theta3))
+        d = a13 - d2 * np.sin(theta2) + a2 * np.cos(theta3)
+        x = d * np.cos(theta)
+        y = d * np.sin(theta)
+        z = self.d3-self.d1-self.d2*np.cos(theta2)-self.a2*np.sin(theta3)#-(tool_drop + d2 * np.cos(theta2) + a2 * np.sin(theta3))
         yaw = theta + theta4
         cy, sy = np.cos(yaw), np.sin(yaw)
 
@@ -53,16 +53,16 @@ class Manipulator:
         cos1, sin1 = np.cos(theta), np.sin(theta)
         cos2, sin2 = np.cos(theta2), np.sin(theta2)
         cos3, sin3 = np.cos(theta3), np.sin(theta3)
-        common = a13 - d2 * sin2 + a2 * cos3
+        d = a13 - d2 * sin2 + a2 * cos3
 
         Jv = np.array([
-            [-sin1 * common, -d2 * cos1 * cos2,  a2 * sin3 * cos1, 0],
-            [ cos1 * common, -d2 * sin1 * cos2, -a2 * sin3 * sin1, 0],
-            [           0.0,  d2 * sin2       , -a2 * cos3      , 0]
+            [-sin1 * d, -d2 * cos1 * cos2,  -a2 * sin3 * cos1, 0],
+            [ cos1 * d, -d2 * sin1 * cos2, -a2 * sin3 * sin1, 0],
+            [           0,  d2 * sin2       , -a2 * cos3      , 0]
         ])
         Jw = np.array([
-            [0, 0, -1, 0],
-            [0, -1, 0, 0],
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
             [1, 0, 0, 1]
         ])
         return np.vstack((Jv, Jw))
