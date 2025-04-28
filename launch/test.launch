@@ -3,6 +3,7 @@
     <!-- Basic robot and sensor config -->
     <include file="$(find intervention_project)/launch/swiftpro_basic.launch" />
     
+    <!-- <include file="$(find intervention_project)/launch/turtlebot_hoi.launch" /> -->
     
     <!-- Launch scripts
     <node name="resolve_rate" pkg="intervention_project" type="resolvedrate_test.py" output="screen"> -->

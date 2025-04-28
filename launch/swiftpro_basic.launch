@@ -33,10 +33,10 @@
             </node>
         </group>
         <!-- Load robot description -->
-        <param name="robot_description" command="$(find xacro)/xacro '$(find swiftpro_description)/urdf/swiftpro_standalone.urdf.xacro'" />
+        <param name="robot_description" command="$(find xacro)/xacro '$(find intervention_project)/urdf/swiftpro_standalone.urdf.xacro'" />
 		<node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher"/>
         
         <!-- Run RVIZ -->
-        <node name="rviz" pkg="rviz" type="rviz" args="-d $(find swiftpro_description)/rviz/swiftpro.rviz"/>
+        <node name="rviz" pkg="rviz" type="rviz" args="-d $(find intervention_project)/rviz/swiftpro.rviz"/>
     </group>
 </launch>
