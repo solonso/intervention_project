@@ -20,6 +20,9 @@ class Visualizer:
         self.traj_points = []
         rospy.Subscriber("/vis_goal_n_pose", Float64MultiArray, self.vis_cb, queue_size=1)
 
+        self.base_frame = rospy.get_param("~base_frame", "swiftpro/manipulator_base_link")
+
+
     def vis_cb(self, msg):
         data = np.array(msg.data)
         if len(data) < 19:
@@ -38,7 +41,7 @@ class Visualizer:
         goal = np.array(goal).flatten()
         # Marker goal
         marker = Marker()
-        marker.header.frame_id = "swiftpro/manipulator_base_link"
+        marker.header.frame_id = self.base_frame
         marker.header.stamp = rospy.Time.now()
         marker.type = Marker.SPHERE
         marker.action = Marker.ADD
@@ -61,7 +64,7 @@ class Visualizer:
 
     def plot_ee_sphere(self, ee_pos):
         m = Marker()
-        m.header.frame_id = "swiftpro/manipulator_base_link"
+        m.header.frame_id = self.base_frame
         m.header.stamp = rospy.Time.now()
         m.ns = "ee_point"
         m.id = 1
@@ -82,7 +85,7 @@ class Visualizer:
         self.traj_points.append(p)
 
         marker = Marker()
-        marker.header.frame_id = "swiftpro/manipulator_base_link"
+        marker.header.frame_id = self.base_frame
         marker.header.stamp = rospy.Time.now()
         marker.ns = "trajectory"
         marker.id = 2
@@ -98,7 +101,7 @@ class Visualizer:
 
     def publish_ee_pose(self, T):
         p = PoseStamped()
-        p.header.frame_id = "swiftpro/manipulator_base_link"
+        p.header.frame_id = self.base_frame
         p.header.stamp = rospy.Time.now()
         
         p.pose.position.x = T[0, 3]

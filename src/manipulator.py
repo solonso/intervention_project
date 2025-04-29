@@ -12,6 +12,7 @@ class Manipulator:
         self.theta3 = theta3
         self.theta4 = theta4
         self.q = np.array([[theta], [theta2], [theta3], [theta4]], dtype=np.float64)
+        
 
         # Robot-specific constants
         self.a1 = 0.0132
@@ -26,6 +27,8 @@ class Manipulator:
 
         # Revolute joints: All four joints are revolute
         self.revolute = [True, True, True, True]
+
+        # self.update(0.0, 0.0)
 
     def kinematics(self):
         theta, theta2, theta3, theta4 = self.theta, self.theta2, self.theta3, self.theta4
@@ -109,35 +112,7 @@ class Manipulator:
         self.transforms = transforms
         return self.transforms
     
-    # def kinematics_chain(self):
-    #     """Compute the transformation chain based on joint angles."""
-    #     theta, theta2, theta3, theta4 = self.theta, self.theta2, self.theta3, self.theta4
-
-    #     # Joint transforms
-    #     T1 = (rotation_z(theta) 
-    #         @ transX(self.a1) 
-    #         @ rotation_x(-math.pi/2) 
-    #         @ transY(self.d1))
-
-    #     T2 = (transX(-self.d2 * np.sin(theta2)) 
-    #         @ transY(self.d2 * np.cos(theta2)))
-
-    #     T3 = (transX(self.a2 * np.cos(theta3)) 
-    #         @ transY(self.a2 * np.sin(theta3)) 
-    #         @ rotation_x(math.pi/2) 
-    #         @ transX(self.a3))
-
-    #     T4 = rotation_z(theta4) @ transZ(self.d3)
-
-    #     # Build transformation chain without base_to_link
-    #     transforms = [T1]
-    #     current_tf = np.eye(4)
-    #     for tf in [T2, T3, T4]:
-    #         current_tf = current_tf @ tf
-    #         transforms.append(current_tf)
-
-    #     self.transforms = transforms
-    #     return self.transforms
+    
 
     def Jacobian_chain(self):
         """
