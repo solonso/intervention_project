@@ -9,11 +9,18 @@ from common import *
 from subtasks import *
 from sensor_msgs.msg import JointState
 from scipy.spatial.transform import Rotation as R 
+from mobilemanipulator import MobileManipulator
 
 class TaskPriority:
     def __init__(self):
-        self.robot = Manipulator()
+        # self.robot = Manipulator()
+        self.robot = MobileManipulator(
+        initial_joint_angles=[0.0, 0.0, 0.0, 0.0],
+        initial_base_pose=np.zeros((3, 1)))
         self.q = self.robot.q
+
+        self.wheel_radius = 0.035
+        self.wheel_base = 0.23
 
         # self.goals = [
         #     np.array([0.1853, 0.1502, -0.1230]),
@@ -61,6 +68,7 @@ class TaskPriority:
 
         rospy.Subscriber(self.joint_state_topic, JointState, self.joint_state_callback)
         self.vel_pub = rospy.Publisher(self.velocity_command_topic, Float64MultiArray, queue_size=10)
+        self.wheel_pub = rospy.Publisher("/turtlebot/kobuki/commands/wheel_velocities", Float64MultiArray, queue_size=10)
 
 
         self.pose_EE_pub = rospy.Publisher('pose_EE', PoseStamped, queue_size=10)
@@ -90,7 +98,10 @@ class TaskPriority:
     def solve_task_priority(self, tasks):
         P = np.eye(self.robot.getDOF())
         dq = np.zeros((self.robot.getDOF(), 1))
-        self.robot.update(0.0, 0.0)
+        # self.robot.update(0.0, 0.0)
+
+        dq = np.zeros((self.robot.getDOF(), 1)) 
+        self.robot.update(dq, 0.0)
         for task in tasks:
             task.update(self.robot)
             if task.isActive():
@@ -113,8 +124,22 @@ class TaskPriority:
             else:
                 self.tasks_log[i].append(0.0)
 
-        return dq.reshape(4, 1)
+        return dq.reshape(self.robot.getDOF(), 1)
+    
+    def send_velocity(self, dq):
+        joint_msg = Float64MultiArray()
+        joint_msg.data = dq[0:4, 0].tolist()
+        self.vel_pub.publish(joint_msg)
 
+        w = dq[4, 0]
+        v = dq[5, 0]
+        v_r = (2 * v + w * self.wheel_base) / (2 * self.wheel_radius)
+        v_l = (2 * v - w * self.wheel_base) / (2 * self.wheel_radius)
+
+        wheel_msg = Float64MultiArray()
+        wheel_msg.data = [v_r, v_l]
+        self.wheel_pub.publish(wheel_msg)
+    
     def control_loop(self, event):
         current_goal = self.goals[self.goal_idx].reshape(3, 1)
         # current_goal = self.goals[self.goal_idx].reshape(4, 1)
@@ -157,7 +182,7 @@ class TaskPriority:
         
         self.robot.update_joints(self.q)
         dq = self.solve_task_priority(tasks)
-
+        # self.q = self.robot.q
         for task in tasks:
             task.update(self.robot)
 
@@ -191,9 +216,10 @@ class TaskPriority:
         else:
             self.wait_counter = 0
 
-        msg = Float64MultiArray()
-        msg.data = dq.flatten().tolist()
-        self.vel_pub.publish(msg)
+        # msg = Float64MultiArray()
+        # msg.data = dq.flatten().tolist()
+        # self.vel_pub.publish(msg)
+        self.send_velocity(dq)
 
 def main():
     rospy.init_node('task_priority_node', anonymous=True)

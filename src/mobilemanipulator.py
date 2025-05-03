@@ -112,12 +112,11 @@ class MobileManipulator:
         # manipulator link transforms relative to its own base
         link_transforms = self.manipulator.kinematics_chain()
 
-        transforms = []
-        current = T_world_to_base @ T_fixed  # start from world
-
-        for T_link in link_transforms:
-            current = current @ T_link
-            transforms.append(current)
+        transforms = [T_world_to_base]
+        wld_mani_base = T_world_to_base @ T_fixed  # start from world
+        transforms.append(wld_mani_base)
+        for T_link in link_transforms: 
+            transforms.append(transforms[-1]@T_link)
 
         self.transforms = transforms
 
