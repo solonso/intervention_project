@@ -19,7 +19,7 @@
 
     <!-- Task-Priority Node -->
     <group if="$(eval arg('robot_mode') != 'resolvedrate')">
-        <node name="task_priority" pkg="intervention_project" type="tp.py" output="screen">
+        <node name="task_priority" pkg="intervention_project" type="tp_manipulator.py" output="screen">
             <param name="joint_state_topic" value="$(arg joint_state_topic)"/>
             <param name="velocity_command_topic" value="$(arg velocity_command_topic)"/>
             <param name="joint_names" value="$(arg joint_names)"/>
