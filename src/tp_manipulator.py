@@ -10,14 +10,17 @@ from subtasks import *
 from sensor_msgs.msg import JointState
 from scipy.spatial.transform import Rotation as R 
 from mobilemanipulator import MobileManipulator
+from nav_msgs.msg import Odometry
+from tf.transformations import *
 
 class TaskPriority:
     def __init__(self):
-        # self.robot = Manipulator()
-        self.robot = MobileManipulator(
-        initial_joint_angles=[0.0, 0.0, 0.0, 0.0],
-        initial_base_pose=np.zeros((3, 1)))
-        self.q = self.robot.q
+        self.robot = MobileManipulator()
+        # self.robot = MobileManipulator(
+        # initial_joint_angles=[0.0, 0.0, 0.0, 0.0],
+        # initial_base_pose=np.zeros((3, 1)))
+        self.state= np.zeros(3).reshape(3,1)
+        self.q = np.zeros(self.robot.getDOF())
 
         self.wheel_radius = 0.035
         self.wheel_base = 0.23
@@ -67,6 +70,7 @@ class TaskPriority:
 
 
         rospy.Subscriber(self.joint_state_topic, JointState, self.joint_state_callback)
+        rospy.Subscriber("/turtlebot/kobuki/odom", Odometry, self.odom_cbk)
         self.vel_pub = rospy.Publisher(self.velocity_command_topic, Float64MultiArray, queue_size=10)
         self.wheel_pub = rospy.Publisher("/turtlebot/kobuki/commands/wheel_velocities", Float64MultiArray, queue_size=10)
 
@@ -81,13 +85,29 @@ class TaskPriority:
     # def save_error_log(self):
     #     np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", self.error_log, delimiter=",")
     #     rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
+ 
+    def odom_cbk(self,odom_msg):
+        quaternion = (
+            odom_msg.pose.pose.orientation.x,
+            odom_msg.pose.pose.orientation.y,
+            odom_msg.pose.pose.orientation.z,
+            odom_msg.pose.pose.orientation.w
+        )
+        
+        # Convert the quaternion to Euler angles
+        _,_,yaw= euler_from_quaternion(quaternion)
+        
+        # Update the robot's state with the current position and orientation (yaw angle)
+        self.state = np.array([
+            odom_msg.pose.pose.position.x,
+            odom_msg.pose.pose.position.y,
+            yaw
+        ])
 
     def save_error_log(self):
         tasks_array = np.array(self.tasks_log).T  # shape (time_steps, num_tasks)
         np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", tasks_array, delimiter=",")
         rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
-
-
 
     def joint_state_callback(self, data):
         if data.name == self.joint_names:
@@ -98,10 +118,10 @@ class TaskPriority:
     def solve_task_priority(self, tasks):
         P = np.eye(self.robot.getDOF())
         dq = np.zeros((self.robot.getDOF(), 1))
-        # self.robot.update(0.0, 0.0)
+        self.robot.update(dq,0,self.state)
 
-        dq = np.zeros((self.robot.getDOF(), 1)) 
-        self.robot.update(dq, 0.0)
+        # dq = np.zeros((self.robot.getDOF(), 1)) 
+        # self.robot.update(dq, 0.0)
         for task in tasks:
             task.update(self.robot)
             if task.isActive():
@@ -128,11 +148,11 @@ class TaskPriority:
     
     def send_velocity(self, dq):
         joint_msg = Float64MultiArray()
-        joint_msg.data = dq[0:4, 0].tolist()
+        joint_msg.data = dq[2:, 0].tolist()
         self.vel_pub.publish(joint_msg)
 
-        w = dq[4, 0]
-        v = dq[5, 0]
+        w = dq[0, 0]
+        v = dq[1, 0]
         v_r = (2 * v + w * self.wheel_base) / (2 * self.wheel_radius)
         v_l = (2 * v - w * self.wheel_base) / (2 * self.wheel_radius)
 
@@ -180,8 +200,8 @@ class TaskPriority:
             # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=0)  # Ensure shape (1,1)
         ]
         
-        self.robot.update_joints(self.q)
         dq = self.solve_task_priority(tasks)
+        self.robot.update(dq,0,self.state)
         # self.q = self.robot.q
         for task in tasks:
             task.update(self.robot)
@@ -216,10 +236,10 @@ class TaskPriority:
         else:
             self.wait_counter = 0
 
-        # msg = Float64MultiArray()
-        # msg.data = dq.flatten().tolist()
-        # self.vel_pub.publish(msg)
-        self.send_velocity(dq)
+        msg = Float64MultiArray()
+        msg.data = dq.flatten().tolist()
+        self.vel_pub.publish(msg)
+        # self.send_velocity(dq)
 
 def main():
     rospy.init_node('task_priority_node', anonymous=True)
