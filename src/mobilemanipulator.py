@@ -54,6 +54,7 @@ class MobileManipulator:
     def Jacobian(self):
 
         psi_r = self.state[2, 0]
+        distance = self.state[0, 0]  # base x-position
         a2, d2, a13 = self.a2, self.d2, self.a13
         theta, theta2, theta3 = self.theta, self.theta2, self.theta3
 
@@ -63,8 +64,8 @@ class MobileManipulator:
         d = a13 - d2 * sin2 + a2 * cos3
          # Base contribution (derivative wrt yaw motion)
         J1 = np.array([
-            [ d * cos1 - 0.0507 * np.sin(psi_r) ],
-            [ d * sin1 + 0.0507 * np.cos(psi_r) ],
+            [ d * cos1 - distance * np.sin(psi_r) ],
+            [ d * sin1 + distance * np.cos(psi_r) ],
             [ 0 ],
             [ 0 ],
             [ 0 ],
@@ -91,12 +92,7 @@ class MobileManipulator:
             [0, 0, 0, 0],
             [1, 0, 0, 1]
         ])
-        return np.hstack(J1,J2,np.vstack((Jv, Jw)))
-     
-    def update_joints(self, q):
-        self.q = q
-        self.theta, self.theta2, self.theta3, self.theta4 = q.flatten()
-        self.transforms = self.kinematics()
+        return np.hstack([J1,J2,np.vstack((Jv, Jw))])
 
     
     def base_to_manipulator_transform(self):
@@ -134,13 +130,6 @@ class MobileManipulator:
         """Compute the transformation chain based on joint angles."""
         theta, theta2, theta3, theta4 =  q[0,0], q[1,0], q[2,0], q[3,0] 
         Tb_mb = self.base_to_manipulator_transform()
-        
-        # base_to_link = np.array([
-        #     [np.cos(0), -np.sin(0), 0, 0],
-        #     [np.sin(0), np.cos(0), 0, 0],
-        #     [0, 0, 1, 0],
-        #     [0, 0, 0, 1]
-        # ])
 
         # Joint transforms
         T1 = (rotation_z(theta) 
@@ -165,51 +154,6 @@ class MobileManipulator:
         self.transforms = transforms
         return self.transforms
     
-    def Jacobian_chain(self):
-        """
-        An alternative closed-form Jacobian formulation.
-        This example shows a slightly modified derivation. (Adjust the formulas as needed!)
-        For instance, you may include extra terms to better capture effects due to parallel joints.
-        The final output should be 6x4.
-        """
-        # Here we reuse many of the same variables as in `Jacobian()`
-        theta, theta2, theta3, theta4 = self.theta, self.theta2, self.theta3, self.theta4
-        a2, d2, a13 = self.a2, self.d2, self.a13
-        
-        # Compute intermediate terms
-        cos1 = np.cos(theta)
-        sin1 = np.sin(theta)
-        cos2 = np.cos(theta2)
-        sin2 = np.sin(theta2)
-        cos3 = np.cos(theta3)
-        sin3 = np.sin(theta3)
-        
-        # For example, suppose our modified closed-form derivation is:
-        # (This is only an illustration; you may derive your own based on the robot's geometry.)
-        L = 1#a13 - d2 * sin2 + a2 * cos3  # effective arm length
-        
-        # Linear velocity components
-        Jv = np.zeros((3, 4))
-        # Column 1: effect of joint1 (rotation about z in base)
-        Jv[:, 0] = [(-sin1  + cos1 ) * (0.1588 * cos3 + 0.056) - 0.142 * (-sin1  + cos1 ) * sin2 - 0.0132 * sin1  + 0.0132 * cos1 ,
-                    (sin1  +  cos1) * (0.1588 * cos3 + 0.056) - 0.142 * (sin1  +  cos1) * sin2 + 0.0132 * sin1  + 0.0132 *  cos1, 0]
-        # Column 2: effect of joint2
-        Jv[:, 1] = [ -d2*(sin1+cos1)*cos2, -d2*(sin1-cos1)*cos2, d2 * sin2 ]
-        # Column 3: effect of joint3
-        Jv[:, 2] = [ -a2*(sin1+cos1)*sin3, -a2*(sin1-cos1)*sin3, -a2 * cos3 ]
-        # Column 4: effect of joint4 (assumed purely rotational about z and affecting orientation only)
-        Jv[:, 3] = [0, 0, 0]  # may be zero in position if joint4 only affects orientation
-        
-        # Angular velocity components
-        Jw = np.zeros((3, 4))
-        # For revolute joints, the angular part is often the joint axis.
-        # Here we assume standard axes; adjust if your parallel joint set-up implies a different twist.
-        Jw[:, 0] = [0, 0, 1]    # joint1 rotates about base z
-        Jw[:, 1] = [0, -1, 0]    # joint2 rotates about y in its own frame
-        Jw[:, 2] = [-1, 0, 0]    # joint3 rotates about y as well
-        Jw[:, 3] = [0, 0, 1]    # joint4 rotates about z (affecting orientation)
-        
-        return np.vstack((Jv, Jw))
     
     def jacobianLink(self,link): # Needed in Exercise 2
         '''
@@ -246,24 +190,18 @@ class MobileManipulator:
 
     def update(self, dq, dt, state):
         self.q += dq[2:].reshape(-1,1) * dt
-        # self.theta, self.theta2, self.theta3, self.theta4 = self.q.flatten()
-        x,y,yaw = state[0],state[1],state[2]
-        Tb = self.world_to_base_transform(x,y,yaw)
-        self.T = self.kinematics_chain(self.q,Tb)
+
+        # x, y, yaw = state[0], state[1], state[2]
+        x = state[0, 0]
+        y = state[1, 0]
+        yaw = state[2, 0]
+
+        Tb = self.world_to_base_transform(x, y, yaw)
+        self.T = self.kinematics_chain(self.q, Tb)
+
 
     def getLinkJacobian(self, link):
         return self.jacobianLink(link)
 
     def getLinkTransformation(self, link):
         return self.T[link-1]
-
-
-# Example usage:
-if __name__ == "__main__":
-    arm = Manipulator()
-    arm.update_joints(np.array([[0.1], [-0.2], [0.3], [0.4]]))
-    print("End-effector Transform:\n", arm.getEETransform())
-    print("Jacobian (Analytical):\n", arm.getEEJacobian())
-    print("Jacobian (Chain-based):\n", arm.jacobian_chain())
-
-

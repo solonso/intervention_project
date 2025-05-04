@@ -16,32 +16,18 @@ from tf.transformations import *
 class TaskPriority:
     def __init__(self):
         self.robot = MobileManipulator()
-        # self.robot = MobileManipulator(
-        # initial_joint_angles=[0.0, 0.0, 0.0, 0.0],
-        # initial_base_pose=np.zeros((3, 1)))
         self.state= np.zeros(3).reshape(3,1)
         self.q = np.zeros(self.robot.getDOF())
 
         self.wheel_radius = 0.035
         self.wheel_base = 0.23
 
-        # self.goals = [
-        #     np.array([0.1853, 0.1502, -0.1230]),
-        #     np.array([0.1701, 0.1561, -0.161]),
-        #     np.array([0.20,   0.1968, -0.1000]),
-        #     np.array([0.0656, 0.1760, -0.055])
-        # ]
-
         # for testing
         self.goals = [
-
-            #  x=0.3026, y=-0.1851, z=-0.1063
-            np.array([0.30, 0.1, -0.1]),
-            # np.array([0.40, 0.0, -0.20]),
-            # # np.array([0.25, -0.3, -0.1]),
-            # np.array([0.1701, 0.1561, -0.161]),
-            # np.array([-0.20,   -0.1968, -0.1000]),
-            # np.array([0.0656, 0.1760, -0.055])
+            np.array([0.1853, 0.1502, -0.1230]),
+            np.array([0.1701, 0.1561, -0.161]),
+            np.array([0.20,   0.1968, -0.1000]),
+            np.array([0.0656, 0.1760, -0.055])
         ]
 
 
@@ -59,6 +45,9 @@ class TaskPriority:
 
         ### error log ###
         self.error_log = []
+
+        self.last_time = rospy.Time.now()
+
 
         rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
 
@@ -86,23 +75,16 @@ class TaskPriority:
     #     np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", self.error_log, delimiter=",")
     #     rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
  
-    def odom_cbk(self,odom_msg):
-        quaternion = (
-            odom_msg.pose.pose.orientation.x,
-            odom_msg.pose.pose.orientation.y,
-            odom_msg.pose.pose.orientation.z,
-            odom_msg.pose.pose.orientation.w
-        )
-        
-        # Convert the quaternion to Euler angles
-        _,_,yaw= euler_from_quaternion(quaternion)
-        
-        # Update the robot's state with the current position and orientation (yaw angle)
+    def odom_cbk(self, odom_msg):
+        q = odom_msg.pose.pose.orientation
+        _, _, yaw = euler_from_quaternion((q.x, q.y, q.z, q.w))
+
         self.state = np.array([
-            odom_msg.pose.pose.position.x,
-            odom_msg.pose.pose.position.y,
-            yaw
+            [odom_msg.pose.pose.position.x],
+            [odom_msg.pose.pose.position.y],
+            [yaw]
         ])
+
 
     def save_error_log(self):
         tasks_array = np.array(self.tasks_log).T  # shape (time_steps, num_tasks)
@@ -113,7 +95,6 @@ class TaskPriority:
         if data.name == self.joint_names:
             q = np.array(data.position).reshape(4, 1)
             self.q = q
-            #self.robot.update_joints(q)
 
     def solve_task_priority(self, tasks):
         P = np.eye(self.robot.getDOF())
@@ -199,9 +180,15 @@ class TaskPriority:
             # Configuration3D("joint configuration", current_goal, self.robot, link=4),
             # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=0)  # Ensure shape (1,1)
         ]
+
+        now = rospy.Time.now()
+        dt = (now - self.last_time).to_sec()
+        self.last_time = now
         
         dq = self.solve_task_priority(tasks)
+
         self.robot.update(dq,0,self.state)
+        # self.robot.update(dq, dt, self.state)  # now uses real dt
         # self.q = self.robot.q
         for task in tasks:
             task.update(self.robot)
@@ -236,10 +223,10 @@ class TaskPriority:
         else:
             self.wait_counter = 0
 
-        msg = Float64MultiArray()
-        msg.data = dq.flatten().tolist()
-        self.vel_pub.publish(msg)
-        # self.send_velocity(dq)
+        # msg = Float64MultiArray()
+        # msg.data = dq.flatten().tolist()
+        # self.vel_pub.publish(msg)
+        self.send_velocity(dq)
 
 def main():
     rospy.init_node('task_priority_node', anonymous=True)
