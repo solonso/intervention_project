@@ -175,7 +175,7 @@ class TaskPriority:
             # ),
 
 
-            Position3D("EE Position", current_goal, self.robot, link=4),
+            Position3D("EE Position", current_goal, self.robot, link=6),
             # Orientation3D("end effector orientation", np.array([0]), self.robot, link=4), 
             # Configuration3D("joint configuration", current_goal, self.robot, link=4),
             # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=0)  # Ensure shape (1,1)
@@ -187,7 +187,7 @@ class TaskPriority:
         
         dq = self.solve_task_priority(tasks)
 
-        self.robot.update(dq,0,self.state)
+        self.robot.update(dq,dt,self.state)
         # self.robot.update(dq, dt, self.state)  # now uses real dt
         # self.q = self.robot.q
         for task in tasks:

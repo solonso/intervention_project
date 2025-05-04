@@ -102,11 +102,12 @@ class MobileManipulator:
         Returns:
         4x4 numpy array
         """
-        angle = -np.pi / 2  # rotate -90 deg about z
+        angle = 0  # rotate -90 deg about z
+       
         transform = np.array([
-            [np.cos(angle), -np.sin(angle), 0, 0.051],  # translation along x
-            [np.sin(angle),  np.cos(angle), 0, 0.0],    # no translation along y
-            [0,              0,             1, -0.198], # translation down in z
+            [np.cos(angle), -np.sin(angle), 0, 0],  # translation along x
+            [np.sin(angle),  np.cos(angle), 0, 0],    # no translation along y
+            [0,              0,             1, 0], # translation down in z
             [0,              0,             0, 1]
         ])
         return transform
