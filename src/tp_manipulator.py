@@ -28,10 +28,10 @@ class TaskPriority:
 
         # for testing
         self.goals = [
-            np.array([0.1853, 0.1502, -0.1230]),
+            np.array([0.1853, 0.1502, -0.1530]),
             np.array([0.1701, 0.1561, -0.161]),
             np.array([0.20,   0.1968, -0.1000]),
-            np.array([0.0656, 0.1760, -0.055])
+            np.array([0.0656, 0.1760, -0.1255])
         ]
 
 
@@ -250,7 +250,7 @@ class TaskPriority:
                 marker_id=idx,
                 transform=T,
                 scale=0.06,
-                color=(0.0, 0.8, 0.2, 0.9)
+                color=(0.0, 0.8, 0.2, 0.4)
             )
             m_arr.markers.append(sphere)
 

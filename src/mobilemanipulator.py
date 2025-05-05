@@ -104,7 +104,7 @@ class MobileManipulator:
         Returns:
         4x4 numpy array
         """
-        angle = np.pi/2  # rotate -90 deg about z
+        angle = -np.pi/2  # rotate -90 deg about z
        
         transform = np.array([
             [np.cos(angle), -np.sin(angle), 0, 0.0507],  # translation along x
@@ -132,13 +132,8 @@ class MobileManipulator:
     def kinematics_chain(self,q,Tb):
         """Compute the transformation chain based on joint angles."""
         theta, theta2, theta3, theta4 =  q[0,0], q[1,0], q[2,0], q[3,0] 
-        flip =  np.array([
-            [np.cos(np.pi), -np.sin(np.pi), 0, 0],
-            [np.sin(np.pi),  np.cos(np.pi), 0, 0],
-            [0,            0,           1, 0],
-            [0,            0,           0, 1]
-        ])
-        Tb_mb = self.base_to_manipulator_transform()@flip
+        
+        Tb_mb = self.base_to_manipulator_transform() 
         # Joint transforms
         T1 = (rotation_z(theta) 
               @ transX(self.a1) 
