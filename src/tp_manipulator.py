@@ -12,6 +12,10 @@ from scipy.spatial.transform import Rotation as R
 from mobilemanipulator import MobileManipulator
 from nav_msgs.msg import Odometry
 from tf.transformations import *
+import rospy
+from visualization_msgs.msg import Marker, MarkerArray
+from geometry_msgs.msg import Point, Quaternion
+import numpy as np 
 
 class TaskPriority:
     def __init__(self):
@@ -70,11 +74,48 @@ class TaskPriority:
         
         self.control_timer = rospy.Timer(rospy.Duration(0.05), self.control_loop)
         self.visualizer = rospy.Publisher("/vis_goal_n_pose",Float64MultiArray,queue_size=1)
-    
+       
+        self.marker_pub = rospy.Publisher('visualization_marker_array', MarkerArray, queue_size=10)
+         
     # def save_error_log(self):
     #     np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", self.error_log, delimiter=",")
     #     rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
- 
+    def create_sphere_marker(self,frame_id, ns, marker_id, transform, scale=0.05, color=(0.0, 0.5, 1.0, 1.0)):
+        """
+        Create a SPHERE marker at the origin of the given transform.
+        Args:
+            frame_id (str): parent frame id for marker
+            ns (str): namespace
+            marker_id (int): unique marker id
+            transform (np.ndarray): 4x4 transform matrix
+            scale (float): diameter of the sphere
+            color (tuple): RGBA color of the sphere
+        Returns:
+            Marker: Sphere marker
+        """
+        marker = Marker()
+        marker.header.frame_id = frame_id
+        marker.header.stamp = rospy.Time.now()
+        marker.ns = ns
+        marker.id = marker_id
+        marker.type = Marker.SPHERE
+        marker.action = Marker.ADD
+        # Position at the transform origin
+        origin = transform[:3, 3]
+        marker.pose.position = Point(*origin)
+        # No rotation needed; default orientation
+        marker.pose.orientation = Quaternion(0, 0, 0, 1)
+        # Uniform scale for sphere diameter
+        marker.scale.x = scale
+        marker.scale.y = scale
+        marker.scale.z = scale
+        # RGBA color
+        marker.color.r = color[0]
+        marker.color.g = color[1]
+        marker.color.b = color[2]
+        marker.color.a = color[3]
+        return marker
+    
     def odom_cbk(self, odom_msg):
         q = odom_msg.pose.pose.orientation
         _, _, yaw = euler_from_quaternion((q.x, q.y, q.z, q.w))
@@ -184,23 +225,38 @@ class TaskPriority:
         now = rospy.Time.now()
         dt = (now - self.last_time).to_sec()
         self.last_time = now
-        
+
+        self.robot.update_joints(self.q,self.state)
         dq = self.solve_task_priority(tasks)
 
-        self.robot.update(dq,dt,self.state)
+        
         # self.robot.update(dq, dt, self.state)  # now uses real dt
         # self.q = self.robot.q
         for task in tasks:
             task.update(self.robot)
 
-
-
-
-    
         T = self.robot.getEETransform()
         goal = current_goal.flatten() 
         T_flat = T.flatten()
         msg = Float64MultiArray(data=np.concatenate((goal, T_flat)).tolist())
+
+        transforms = self.robot.getTransforms()
+        m_arr = MarkerArray()
+        for idx, T in enumerate(transforms):
+            ns = f"link_{idx}"
+            sphere = self.create_sphere_marker(
+                frame_id='world_ned',
+                ns=ns,
+                marker_id=idx,
+                transform=T,
+                scale=0.06,
+                color=(0.0, 0.8, 0.2, 0.9)
+            )
+            m_arr.markers.append(sphere)
+
+        # Publish markers
+        self.marker_pub.publish(m_arr)
+
         self.visualizer.publish(msg)
 
         # NEW: Print EE position

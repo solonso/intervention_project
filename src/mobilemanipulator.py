@@ -3,7 +3,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 from geometry_msgs.msg import PoseStamped
 from common import *
-# from ..task_1.geometric.swift_kinematics import *
+
+
 
 class MobileManipulator:
     def __init__(self, theta=0.0, theta2=0.0, theta3=0.0, theta4=0.0):
@@ -30,6 +31,7 @@ class MobileManipulator:
         # Revolute joints: All four joints are revolute
         self.revolute = [True, False,True, True, True, True]
 
+        
         # self.update(0.0, 0.0)
 
     def kinematics(self):
@@ -102,12 +104,12 @@ class MobileManipulator:
         Returns:
         4x4 numpy array
         """
-        angle = 0  # rotate -90 deg about z
+        angle = np.pi/2  # rotate -90 deg about z
        
         transform = np.array([
-            [np.cos(angle), -np.sin(angle), 0, 0],  # translation along x
+            [np.cos(angle), -np.sin(angle), 0, 0.0507],  # translation along x
             [np.sin(angle),  np.cos(angle), 0, 0],    # no translation along y
-            [0,              0,             1, 0], # translation down in z
+            [0,              0,             1, -0.198], # translation down in z
             [0,              0,             0, 1]
         ])
         return transform
@@ -130,8 +132,13 @@ class MobileManipulator:
     def kinematics_chain(self,q,Tb):
         """Compute the transformation chain based on joint angles."""
         theta, theta2, theta3, theta4 =  q[0,0], q[1,0], q[2,0], q[3,0] 
-        Tb_mb = self.base_to_manipulator_transform()
-
+        flip =  np.array([
+            [np.cos(np.pi), -np.sin(np.pi), 0, 0],
+            [np.sin(np.pi),  np.cos(np.pi), 0, 0],
+            [0,            0,           1, 0],
+            [0,            0,           0, 1]
+        ])
+        Tb_mb = self.base_to_manipulator_transform()@flip
         # Joint transforms
         T1 = (rotation_z(theta) 
               @ transX(self.a1) 
@@ -152,9 +159,11 @@ class MobileManipulator:
         transforms = [Tb] 
         for tf in [Tb_mb,T1,T2, T3, T4]: 
             transforms.append(transforms[-1]@tf)
-        self.transforms = transforms
-        return self.transforms
+
+        # self.transforms = transforms
+        return transforms
     
+        
     
     def jacobianLink(self,link): # Needed in Exercise 2
         '''
@@ -174,7 +183,10 @@ class MobileManipulator:
         # J_link[:, link:] = 0
 
         return J_link
-
+    
+    def getTransforms(self):
+        return self.transforms
+    
     def getEETransform(self):
         """Get the end-effector transform from the chain."""
         return self.transforms[-1]
@@ -198,11 +210,23 @@ class MobileManipulator:
         yaw = state[2, 0]
 
         Tb = self.world_to_base_transform(x, y, yaw)
-        self.T = self.kinematics_chain(self.q, Tb)
+        self.transforms = self.kinematics_chain(self.q, Tb)
+    
+    def update_joints(self, q, state):
+        self.q = q
+
+        # x, y, yaw = state[0], state[1], state[2]
+        x = state[0, 0]
+        y = state[1, 0]
+        yaw = state[2, 0]
+
+        Tb = self.world_to_base_transform(x, y, yaw)
+        self.theta, self.theta2, self.theta3, self.theta4 = self.q.flatten()
+        self.transforms = self.kinematics_chain(self.q, Tb)
 
 
     def getLinkJacobian(self, link):
         return self.jacobianLink(link)
 
     def getLinkTransformation(self, link):
-        return self.T[link-1]
+        return self.transforms[link-1]

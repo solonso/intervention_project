@@ -20,7 +20,7 @@ class Visualizer:
         self.traj_points = []
         rospy.Subscriber("/vis_goal_n_pose", Float64MultiArray, self.vis_cb, queue_size=1)
 
-        self.base_frame = rospy.get_param("~base_frame", "swiftpro/manipulator_base_link")
+        self.base_frame = "world_ned"#rospy.get_param("~base_frame", "swiftpro/manipulator_base_link")
 
 
     def vis_cb(self, msg):
