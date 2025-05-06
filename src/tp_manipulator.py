@@ -18,7 +18,7 @@ from geometry_msgs.msg import Point, Quaternion
 import numpy as np 
 
 class TaskPriority:
-    def __init__(self):
+    def __init__(self, goal:np.array):
         self.robot = MobileManipulator()
         self.state= np.zeros(3).reshape(3,1)
         self.q = np.zeros(self.robot.getDOF())
@@ -26,32 +26,22 @@ class TaskPriority:
         self.wheel_radius = 0.035
         self.wheel_base = 0.23
 
-        # for testing
-        self.goals = [
-            np.array([0.1853, 0.1502, -0.1530]),
-            np.array([0.1701, 0.1561, -0.161]),
-            np.array([0.20,   0.1968, -0.1000]),
-            np.array([0.0656, 0.1760, -0.1255])
-        ]
-
-
-        # for Configuration3D
-        # self.goals = [
-        #     np.array([0.1853, 0.1502, -0.1230, np.pi/2]),
-        #     np.array([0.1701, 0.1561, -0.161, np.pi/2]),
-        #     np.array([0.20,   0.1968, -0.1000, np.pi/2]),
-        #     np.array([0.0656, 0.1760, -0.055, np.pi/2])
-        # ]
+        if not goal:
+            # for testing
+            self.goals = [
+                np.array([0.1853, 0.1502, -0.1230]),
+                np.array([0.1701, 0.1561, -0.161]),
+                np.array([0.20,   0.1968, -0.1000]),
+                np.array([0.0656, 0.1760, -0.055])
+            ]
+        else:
+            self.goals = goal
 
         self.goal_idx = 0
         self.wait_counter = 0
         self.goal_wait_steps = 150
-
-        ### error log ###
         self.error_log = []
-
         self.last_time = rospy.Time.now()
-
 
         rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
 
@@ -74,48 +64,7 @@ class TaskPriority:
         
         self.control_timer = rospy.Timer(rospy.Duration(0.05), self.control_loop)
         self.visualizer = rospy.Publisher("/vis_goal_n_pose",Float64MultiArray,queue_size=1)
-       
-        self.marker_pub = rospy.Publisher('visualization_marker_array', MarkerArray, queue_size=10)
-         
-    # def save_error_log(self):
-    #     np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", self.error_log, delimiter=",")
-    #     rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
-    def create_sphere_marker(self,frame_id, ns, marker_id, transform, scale=0.05, color=(0.0, 0.5, 1.0, 1.0)):
-        """
-        Create a SPHERE marker at the origin of the given transform.
-        Args:
-            frame_id (str): parent frame id for marker
-            ns (str): namespace
-            marker_id (int): unique marker id
-            transform (np.ndarray): 4x4 transform matrix
-            scale (float): diameter of the sphere
-            color (tuple): RGBA color of the sphere
-        Returns:
-            Marker: Sphere marker
-        """
-        marker = Marker()
-        marker.header.frame_id = frame_id
-        marker.header.stamp = rospy.Time.now()
-        marker.ns = ns
-        marker.id = marker_id
-        marker.type = Marker.SPHERE
-        marker.action = Marker.ADD
-        # Position at the transform origin
-        origin = transform[:3, 3]
-        marker.pose.position = Point(*origin)
-        # No rotation needed; default orientation
-        marker.pose.orientation = Quaternion(0, 0, 0, 1)
-        # Uniform scale for sphere diameter
-        marker.scale.x = scale
-        marker.scale.y = scale
-        marker.scale.z = scale
-        # RGBA color
-        marker.color.r = color[0]
-        marker.color.g = color[1]
-        marker.color.b = color[2]
-        marker.color.a = color[3]
-        return marker
-    
+
     def odom_cbk(self, odom_msg):
         q = odom_msg.pose.pose.orientation
         _, _, yaw = euler_from_quaternion((q.x, q.y, q.z, q.w))
