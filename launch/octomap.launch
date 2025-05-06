@@ -1,0 +1,14 @@
+  
+<launch>
+    <!-- Conversion Lidar scanner into point could-->
+    <node name="lidar_to_pc" pkg="intervention_project" type="laser_scan_to_point_cloud_node.py" output="screen" />
+
+    <!-- OctoMap Server -->
+    <node pkg="octomap_server" type="octomap_server_node" name="octomap">
+        <remap from="/cloud_in" to="/PC_from_LS"/>     
+        <param name="frame_id" value="world_ned"/>
+        <param name="base_frame_id" value="turtlebot/base_link"/>
+        <param name="resolution" value="0.05"/>
+    </node>
+
+</launch>

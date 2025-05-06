@@ -81,4 +81,30 @@
 		<arg name="arm_y" value="0.0"/>
 		<arg name="arm_z" value="0.0"/>
 	</include>
+
+	<static name="Wall1" type="box">
+		<dimensions xyz="8.0 0.1 1.0"/>
+		<material name="Neutral"/>
+		<look name="white"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 -2.5 -0.5"/>
+	</static>
+	<static name="Wall2" type="box">
+		<dimensions xyz="8.0 0.1 1.0"/>
+		<material name="Neutral"/>
+		<look name="white"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 2.5 -0.5"/>
+	</static>
+	<static name="Wall3" type="box">
+		<dimensions xyz="6.0 0.1 1.0"/>
+		<material name="Neutral"/>
+		<look name="white"/>
+		<world_transform rpy="0.0 0.0 1.55" xyz="4.0 0.0 -0.5"/>
+	</static>
+	<static name="Wall4" type="box">
+		<dimensions xyz="6.0 0.1 1.0"/>
+		<material name="Neutral"/>
+		<look name="white"/>
+		<world_transform rpy="0.0 0.0 1.55" xyz="-4.0 0.0 -0.5"/>
+	</static>
+
 </scenario>
