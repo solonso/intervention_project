@@ -53,7 +53,7 @@ if __name__ == "__main__":
     #       - deactivate vacuum
     #       - move arm and detect movement of the aruco to check if the object is placed
     #       - move arm to safe position
-    detect_pose = DetectArucoPose("DetectArucoPose",blackboard) 
+    detect_pose = DetectArucoPose("DetectArucoPose") 
     plan_to_pick = PlanPath("PlanToPick", blackboard)
     follow_to_pick = FollowPath("FollowToPick")
     pick = PickBehavior("PickBehavior")

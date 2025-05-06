@@ -4,12 +4,10 @@ graph [fontname="times-roman"];
 node [fontname="times-roman"];
 edge [fontname="times-roman"];
 Root [fillcolor=orange, fontcolor=black, fontsize=9, label="Ⓜ Root", shape=box, style=filled];
-PlanToPick [fillcolor=gray, fontcolor=black, fontsize=9, label=PlanToPick, shape=ellipse, style=filled];
-Root -> PlanToPick;
-FollowToPick [fillcolor=gray, fontcolor=black, fontsize=9, label=FollowToPick, shape=ellipse, style=filled];
-Root -> FollowToPick;
-PlanToPlace [fillcolor=gray, fontcolor=black, fontsize=9, label=PlanToPlace, shape=ellipse, style=filled];
-Root -> PlanToPlace;
-FollowToPlace [fillcolor=gray, fontcolor=black, fontsize=9, label=FollowToPlace, shape=ellipse, style=filled];
-Root -> FollowToPlace;
+DetectArucoPose [fillcolor=gray, fontcolor=black, fontsize=9, label=DetectArucoPose, shape=ellipse, style=filled];
+Root -> DetectArucoPose;
+PickBehavior [fillcolor=gray, fontcolor=black, fontsize=9, label=PickBehavior, shape=ellipse, style=filled];
+Root -> PickBehavior;
+PlaceBehavior [fillcolor=gray, fontcolor=black, fontsize=9, label=PlaceBehavior, shape=ellipse, style=filled];
+Root -> PlaceBehavior;
 }
