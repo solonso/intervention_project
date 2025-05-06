@@ -14,7 +14,7 @@ from nav_msgs.msg import Odometry
 from tf.transformations import *
 
 class TaskPriority:
-    def __init__(self):
+    def __init__(self, goal:np.array):
         self.robot = MobileManipulator()
         self.state= np.zeros(3).reshape(3,1)
         self.q = np.zeros(self.robot.getDOF())
@@ -22,32 +22,22 @@ class TaskPriority:
         self.wheel_radius = 0.035
         self.wheel_base = 0.23
 
-        # for testing
-        self.goals = [
-            np.array([0.1853, 0.1502, -0.1230]),
-            np.array([0.1701, 0.1561, -0.161]),
-            np.array([0.20,   0.1968, -0.1000]),
-            np.array([0.0656, 0.1760, -0.055])
-        ]
-
-
-        # for Configuration3D
-        # self.goals = [
-        #     np.array([0.1853, 0.1502, -0.1230, np.pi/2]),
-        #     np.array([0.1701, 0.1561, -0.161, np.pi/2]),
-        #     np.array([0.20,   0.1968, -0.1000, np.pi/2]),
-        #     np.array([0.0656, 0.1760, -0.055, np.pi/2])
-        # ]
+        if not goal:
+            # for testing
+            self.goals = [
+                np.array([0.1853, 0.1502, -0.1230]),
+                np.array([0.1701, 0.1561, -0.161]),
+                np.array([0.20,   0.1968, -0.1000]),
+                np.array([0.0656, 0.1760, -0.055])
+            ]
+        else:
+            self.goals = goal
 
         self.goal_idx = 0
         self.wait_counter = 0
         self.goal_wait_steps = 150
-
-        ### error log ###
         self.error_log = []
-
         self.last_time = rospy.Time.now()
-
 
         rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
 
@@ -70,11 +60,7 @@ class TaskPriority:
         
         self.control_timer = rospy.Timer(rospy.Duration(0.05), self.control_loop)
         self.visualizer = rospy.Publisher("/vis_goal_n_pose",Float64MultiArray,queue_size=1)
-    
-    # def save_error_log(self):
-    #     np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", self.error_log, delimiter=",")
-    #     rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
- 
+
     def odom_cbk(self, odom_msg):
         q = odom_msg.pose.pose.orientation
         _, _, yaw = euler_from_quaternion((q.x, q.y, q.z, q.w))

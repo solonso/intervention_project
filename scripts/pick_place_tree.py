@@ -4,10 +4,7 @@ import py_trees.blackboard as bb
 import rospkg
 import time
 
-from MyBehaviours import FollowPath
-from MyBehaviours import PlanPath
-# from scripts.MyBehaviours import Pick
-# from scripts.MyBehaviours import Place
+from MyBehaviours import FollowPath, PlanPath, DetectArucoPose, PickBehavior, PlaceBehavior
 
 class RetryUntilSuccess(py_trees.decorators.Decorator):
     def __init__(self, child, name="RetryUntilSuccess"):
@@ -39,6 +36,7 @@ if __name__ == "__main__":
     ##########################
     # Behaviour Tree
     ##########################
+    # DetectObj: behaviour to detect object pose with aruco
     # PlanPath: behaviour to plan path to the goal
     # FollowPath: behaviour to follow the planned path
     # Pick: behaviour to pick an object
@@ -55,20 +53,23 @@ if __name__ == "__main__":
     #       - deactivate vacuum
     #       - move arm and detect movement of the aruco to check if the object is placed
     #       - move arm to safe position
-
+    detect_pose = DetectArucoPose("DetectArucoPose",blackboard) 
     plan_to_pick = PlanPath("PlanToPick", blackboard)
     follow_to_pick = FollowPath("FollowToPick")
+    pick = PickBehavior("PickBehavior")
     plan_to_place = PlanPath("PlanToPlace", blackboard)
     follow_to_place = FollowPath("FollowToPlace")
+    place = PlaceBehavior("PlaceBehavior")
 
     root = py_trees.composites.Sequence(name="Root", memory=True)
     root.add_children([
-        plan_to_pick,         # per punto di pick
-        follow_to_pick,       # vai al punto di pick
-        #pick,         # esegui pick
-        plan_to_place,         # per punto di place
-        follow_to_place,       # vai al punto di place
-        #place         # esegui place
+        detect_pose,
+        # plan_to_pick,
+        # follow_to_pick,
+        pick,         
+        # plan_to_place,
+        # follow_to_place,
+        place         
     ])
 
     rospack = rospkg.RosPack()
