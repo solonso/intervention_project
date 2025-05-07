@@ -76,3 +76,29 @@ So:
 - \`lower_margin > lower\`  
 
 Otherwise, the task may stay active forever or never activate.
+
+## Aruco detection
+need to integrate it with the launcher
+
+rosrun intervention_project aruco_detector_node.py
+
+it will run a node that publish aruco pose in /aruco/poses_world discarting all poses close in a 0.5m threshold (it consider only 1 pose)
+
+## Behaviour tree V1.0
+
+rosrun intervention_project pick_place_tree.py
+
+    * DetectObj: behaviour to detect object pose with aruco
+    * Pick: behaviour to pick an object
+          - prepositioning mobile base + arm to approach position
+          - activate vacuum 
+          - move arm to pick position
+          - move arm and detect movement of the aruco to check if the object is picked
+          - move arm to safe position
+    * Place: behaviour to place the object
+          - prepositioning mobile base + arm to approach position
+          - move arm to place position
+          - deactivate vacuum
+          - move arm and detect movement of the aruco to check if the object is placed
+          - move arm to safe position
+

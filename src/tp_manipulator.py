@@ -16,6 +16,7 @@ import rospy
 from visualization_msgs.msg import Marker, MarkerArray
 from geometry_msgs.msg import Point, Quaternion
 import numpy as np 
+import rospkg
 
 class TaskPriority:
     def __init__(self, goal=None):
@@ -36,12 +37,15 @@ class TaskPriority:
         #         # np.array([0.20,   0.1968, -0.1000]),
         #         np.array([2.023679308731907, 0.0006081776229313468, -0.4])
         #     ]
-        self.goals = [
-                # np.array([0.1853, 0.1502, -0.1230]),
-                # np.array([0.1701, 0.1561, -0.161]),
-                # np.array([0.20,   0.1968, -0.1000]),
-                np.array([2.023679308731907, 0.0006081776229313468, -0.4])
-        ]
+        if goal is None:
+            self.goals = [
+                    # np.array([0.1853, 0.1502, -0.1230]),
+                    # np.array([0.1701, 0.1561, -0.161]),
+                    # np.array([0.20,   0.1968, -0.1000]),
+                    np.array([2.023679308731907, 0.0006081776229313468, -0.4])
+            ]
+        else:
+            self.goals = [goal]
         self.goal_idx = 0
         self.wait_counter = 0
         self.goal_wait_steps = 150
@@ -118,12 +122,14 @@ class TaskPriority:
             [yaw]
         ])
 
-
     def save_error_log(self):
-        tasks_array = np.array(self.tasks_log).T  # shape (time_steps, num_tasks)
-        np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", tasks_array, delimiter=",")
-        rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
-
+        rospack = rospkg.RosPack()
+        pkg_path = rospack.get_path("intervention_project")
+        save_path = f"{pkg_path}/error_log.csv"
+        tasks_array = np.array(self.tasks_log).T
+        np.savetxt(save_path, tasks_array, delimiter=",")
+        rospy.loginfo(f"Saved error norm log to {save_path}")
+        
     def joint_state_callback(self, data):
         if data.name == self.joint_names:
             q = np.array(data.position).reshape(4, 1)
@@ -142,12 +148,14 @@ class TaskPriority:
                 J = task.getJacobian()
                 err = task.getError()
                 J_bar = J @ P
-                J_DLS = DLS(J_bar, 0.01)
+                # J_DLS = DLS(J_bar, 0.01)
+                W =np.diag([0.5, 0.5, 1, 1, 1, 1])
+                J_DLS = DLS_weighted(J_bar, 0.01, W)
                 J_pinv = np.linalg.pinv(J_bar)
                 dq += J_DLS @ (err - J @ dq)
                 P -= J_pinv @ J_bar
 
-        dq *= 0.3 #np.clip(dq, -0.3, 0.3)
+        dq *= 0.1 #np.clip(dq, -0.3, 0.3)
 
         if not hasattr(self, 'tasks_log'):
             self.tasks_log = [[] for _ in range(len(tasks))]
@@ -175,6 +183,9 @@ class TaskPriority:
         self.wheel_pub.publish(wheel_msg)
     
     def control_loop(self, event):
+        if rospy.is_shutdown():
+            
+            return
         current_goal = self.goals[self.goal_idx].reshape(3, 1)
         # current_goal = self.goals[self.goal_idx].reshape(4, 1)
         tasks = [
@@ -253,10 +264,10 @@ class TaskPriority:
 
         # NEW: Print EE position
         pos = T[:3, 3]
-        rospy.loginfo("Current EE position: x=%.4f, y=%.4f, z=%.4f", pos[0], pos[1], pos[2])
+        # rospy.loginfo("Current EE position: x=%.4f, y=%.4f, z=%.4f", pos[0], pos[1], pos[2])
 
         error = tasks[-1].getError()
-        print(error)
+        # print(error)
         err_norm = np.linalg.norm(error)
 
         ### error log ###

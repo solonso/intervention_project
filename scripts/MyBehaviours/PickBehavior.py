@@ -42,7 +42,8 @@ class PickBehavior(py_trees.behaviour.Behaviour):
 
         tp_controller = TaskPriority(goal=goal)
 
-        rospy.wait(20)
+        rospy.sleep(60)
+        # need to integrate position reaced
 
         if not self.pick_complete:
             self.pick_complete = True

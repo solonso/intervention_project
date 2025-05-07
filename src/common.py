@@ -105,6 +105,16 @@ def DLS(A, damping):
     DLS = A.T @ np.linalg.inv(A_mult + (damping**2 * np.eye(A.shape[0])))
     return DLS
 
+def DLS_weighted(J, damping, W=None ):
+    n = J.shape[1]
+    if W is None:
+        W = np.eye(n)
+        print("Weight not set!")
+    W_inv = np.linalg.inv(W)
+    JW_inv = J @ W_inv
+    inside = JW_inv @ J.T + (damping**2) * np.eye(J.shape[0])
+    pinv = W_inv @ J.T @ np.linalg.inv(inside)
+    return pinv
  
 def robotPoints3D(T):
     '''
