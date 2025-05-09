@@ -1,163 +1,93 @@
-from manipulator import Manipulator
-import numpy as np
 import math
+import numpy as np
+from scipy.spatial.transform import Rotation as R
+from geometry_msgs.msg import PoseStamped
+from common import *
+# from ..task_1.geometric.swift_kinematics import *
 
 class MobileManipulator:
-    def __init__(self, initial_joint_angles, initial_base_pose):
-        """
-        Initialize the mobile manipulator.
+    def __init__(self, theta=0.0, theta2=0.0, theta3=0.0, theta4=0.0):
+        self.theta = theta
+        self.theta2 = theta2
+        self.theta3 = theta3
+        self.theta4 = theta4
+        self.q = np.array([[theta], [theta2], [theta3], [theta4]], dtype=np.float64)
+        self.state= np.zeros(3).reshape(3,1)
 
-        Args:
-        - initial_joint_angles: 4x1 numpy array
-        - initial_base_pose: 3x1 numpy array [x, y, yaw]
-        """
-        # self.manipulator = Manipulator(initial_joint_angles)
-        self.manipulator = Manipulator(*initial_joint_angles)
-        self.base_pose = initial_base_pose.reshape(3, 1)
-        self.dof = 6  # 2 base + 4 arm
+        # Robot-specific constants
+        self.a1 = 0.0132
+        self.a2 = 0.1588
+        self.a3 = 0.056
+        self.a13 = self.a1 + self.a3
+        self.d1 = 0.108
+        self.d2 = 0.142
+        self.d3 = 0.0722
+        self.tool_drop = 0.0385
+        # self.tool_drop = 0.0
 
-        self.fixed_offset = self.base_to_manipulator_transform()  # constant offset
+        # Revolute joints: All four joints are revolute
+        self.revolute = [True, False,True, True, True, True]
 
-        # Initialize full transform list (updated in compute_kinematics)
-        self.transforms = []
+        # self.update(0.0, 0.0)
 
-
-    def base_to_manipulator_transform(self):
-        """
-        Compute fixed transform from mobile base to manipulator base.
-
-        Returns:
-        4x4 numpy array
-        """
-        angle = -np.pi / 2  # rotate -90 deg about z
-        transform = np.array([
-            [np.cos(angle), -np.sin(angle), 0, 0.051],  # translation along x
-            [np.sin(angle),  np.cos(angle), 0, 0.0],    # no translation along y
-            [0,              0,             1, -0.198], # translation down in z
-            [0,              0,             0, 1]
-        ])
-        return transform
-
-
-    def update(self, dq, dt):
-        """
-        Update base pose and joint angles.
-
-        Args:
-        - dq: 6x1 numpy array (angular base, linear base, 4 joint velocities)
-        - dt: float (time step)
-        """
-
-        # --- update base pose ---
-        theta = self.base_pose[2, 0]
-        v = dq[1, 0]  # linear velocity
-        w = dq[0, 0]  # angular velocity
-
-        # integrate
-        dx = v * math.cos(theta) * dt
-        dy = v * math.sin(theta) * dt
-        dtheta = w * dt
-
-        self.base_pose[0, 0] += dx
-        self.base_pose[1, 0] += dy
-        self.base_pose[2, 0] += dtheta
-
-        # --- update arm ---
-        joint_dq = dq[2:, :].reshape(4, 1)
-        self.manipulator.update(joint_dq, dt)
-
-        # --- update full chain ---
-        self.compute_kinematics_chain()
-
-
-    def update_joints(self, q):
-        """
-        Directly set joint values (excluding base) and recompute transforms.
-        """
-        self.manipulator.update_joints(q)
-        self.compute_kinematics_chain()
-
-    def world_to_base_transform(self):
-        """
-        Compute transform from world to mobile base.
-
-        Returns:
-        4x4 numpy array
-        """
-        x, y, yaw = self.base_pose.flatten()
-        transform = np.array([
-            [np.cos(yaw), -np.sin(yaw), 0, x],
-            [np.sin(yaw),  np.cos(yaw), 0, y],
-            [0,            0,           1, 0],
-            [0,            0,           0, 1]
-        ])
-        return transform
-
-
-    def compute_kinematics_chain(self):
-        """
-        Compute full transform chain from world to EE.
-
-        Combines:
-        - mobile base pose
-        - fixed base-to-manipulator offset
-        - manipulator joint transforms
-
-        Updates:
-        - self.transforms: list of 4x4 numpy arrays (cumulative transforms)
-        """
-        T_world_to_base = self.world_to_base_transform()
-        T_fixed = self.fixed_offset
-
-        # manipulator link transforms relative to its own base
-        link_transforms = self.manipulator.kinematics_chain()
-
-        transforms = []
-        current = T_world_to_base @ T_fixed  # start from world
-
-        for T_link in link_transforms:
-            current = current @ T_link
-            transforms.append(current)
-
-        self.transforms = transforms
-
-
-
-    # J_mobile = [ J_base_part | J_manipulator_part ]
-    def Jacobian(self):
-        """
-        Return full Jacobian (6x6) including base and arm.
-        """
-
-        # --- compute base yaw ---
-        psi_r = self.base_pose[2, 0]
-
-        # --- manipulator Jacobian with yaw compensation ---
-        J_arm = self.manipulator.Jacobian(psi_r)  # shape (6x4)
-
-        # --- build base Jacobians J1 and J2 ---
-        theta = self.manipulator.theta
-        theta2 = self.manipulator.theta2
-        theta3 = self.manipulator.theta3
-
-        theta_total = theta + psi_r
-
-        cos_sum = np.cos(theta_total)
-        sin_sum = np.sin(theta_total)
-        cos_psi = np.cos(psi_r)
-        sin_psi = np.sin(psi_r)
-
-        # robot constants
-        a13 = self.manipulator.a13
-        d2 = self.manipulator.d2
-        a2 = self.manipulator.a2
+    def kinematics(self):
+        theta, theta2, theta3, theta4 = self.theta, self.theta2, self.theta3, self.theta4
+        a2, d2, a13, tool_drop = self.a2, self.d2, self.a13, self.tool_drop
 
         d = a13 - d2 * np.sin(theta2) + a2 * np.cos(theta3)
+        x = d * np.cos(theta)
+        y = d * np.sin(theta)
+        z = self.d3-self.d1-self.d2*np.cos(theta2)-self.a2*np.sin(theta3)#-(tool_drop + d2 * np.cos(theta2) + a2 * np.sin(theta3))
+        yaw = theta + theta4
+        cy, sy = np.cos(yaw), np.sin(yaw)
 
+        T = np.array([        # Final transform from base to end-effector
+            [cy, -sy, 0, x],
+            [sy,  cy, 0, y],
+            [ 0,   0, 1, z],
+            [ 0,   0, 0, 1]
+        ])
+        return T
+
+    # def Jacobian(self, psi_r=0.0):
+    #     a2, d2, a13 = self.a2, self.d2, self.a13
+    #     theta, theta2, theta3 = self.theta, self.theta2, self.theta3
+
+    #     # adjust q1 with base yaw
+    #     theta_total = theta + psi_r
+
+    #     cos1, sin1 = np.cos(theta_total), np.sin(theta_total)
+    #     cos2, sin2 = np.cos(theta2), np.sin(theta2)
+    #     cos3, sin3 = np.cos(theta3), np.sin(theta3)
+    #     d = a13 - d2 * sin2 + a2 * cos3
+
+    #     Jv = np.array([
+    #         [-sin1 * d, -d2 * cos1 * cos2, -a2 * sin3 * cos1, 0],
+    #         [ cos1 * d, -d2 * sin1 * cos2, -a2 * sin3 * sin1, 0],
+    #         [        0,  d2 * sin2,        -a2 * cos3,        0]
+    #     ])
+    #     Jw = np.array([
+    #         [0, 0, 0, 0],
+    #         [0, 0, 0, 0],
+    #         [1, 0, 0, 1]
+    #     ])
+    #     return np.vstack((Jv, Jw))
+    def Jacobian(self):
+
+        psi_r = self.state[2, 0]
+        distance = self.state[0, 0]  # base x-position
+        a2, d2, a13 = self.a2, self.d2, self.a13
+        theta, theta2, theta3 = self.theta, self.theta2, self.theta3
+
+        cos1, sin1 = np.cos(theta+psi_r), np.sin(theta+psi_r)
+        cos2, sin2 = np.cos(theta2), np.sin(theta2)
+        cos3, sin3 = np.cos(theta3), np.sin(theta3)
+        d = a13 - d2 * sin2 + a2 * cos3
         # Base contribution (derivative wrt yaw motion)
+        
         J1 = np.array([
-            [ d * cos_sum - 0.0507 * sin_psi ],
-            [ d * sin_sum + 0.0507 * cos_psi ],
+            [ d * cos1 - distance * np.sin(psi_r) ],
+            [ d * sin1 + distance * np.cos(psi_r) ],
             [ 0 ],
             [ 0 ],
             [ 0 ],
@@ -166,56 +96,167 @@ class MobileManipulator:
 
         # Base contribution (derivative wrt forward motion)
         J2 = np.array([
-            [ cos_psi ],
-            [ sin_psi ],
+            [  np.cos(psi_r) ],
+            [  np.sin(psi_r) ],
             [ 0 ],
             [ 0 ],
             [ 0 ],
             [ 0 ]
         ])
 
-        # --- assemble full 6x6 Jacobian ---
-        J = np.hstack((J1, J2, J_arm))  # (6x6)
+        Jv = np.array([
+            [-sin1 * d, -d2 * cos1 * cos2,  -a2 * sin3 * cos1, 0],
+            [ cos1 * d, -d2 * sin1 * cos2, -a2 * sin3 * sin1, 0],
+            [           0,  d2 * sin2       , -a2 * cos3      , 0]
+        ])
+        Jw = np.array([
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+            [1, 0, 0, 1]
+        ])
+        return np.vstack((Jv, Jw))#np.hstack([J1,J2,np.vstack((Jv, Jw))])
 
-        return J
+    def base_to_manipulator_transform(self):
+        """
+        Compute fixed transform from mobile base to manipulator base.
 
-    def getDOF(self):
-        """Return full DOF (2 base + 4 joints)."""
-        return self.dof
+        Returns:
+        4x4 numpy array
+        """
+        angle = -np.pi/2  # rotate -90 deg about z
+       
+        transform = np.array([
+            [np.cos(angle), -np.sin(angle), 0, 0.0507],  # translation along x
+            [np.sin(angle),  np.cos(angle), 0, 0],    # no translation along y
+            [0,              0,             1, -0.198], # translation down in z
+            [0,              0,             0, 1]
+        ])
+        return transform
     
+    def world_to_base_transform(self,x,y,yaw):
+        """
+        Compute transform from world to mobile base.
+
+        Returns:
+        4x4 numpy array
+        """ 
+        transform = np.array([
+            [np.cos(yaw), -np.sin(yaw), 0, x],
+            [np.sin(yaw),  np.cos(yaw), 0, y],
+            [0,            0,           1, 0],
+            [0,            0,           0, 1]
+        ])
+        return transform
+    
+    def kinematics_chain(self,q,Tb):
+        """Compute the transformation chain based on joint angles."""
+        theta, theta2, theta3, theta4 =  q[0,0], q[1,0], q[2,0], q[3,0] 
+        
+        Tb_mb = self.base_to_manipulator_transform() 
+        # Joint transforms
+        T1 = (rotation_z(theta) 
+              @ transX(self.a1) 
+              @ rotation_x(-math.pi/2) 
+              @ transY(self.d1))
+
+        T2 = (transX(-self.d2 * np.sin(theta2)) 
+              @ transY(self.d2 * np.cos(theta2)))
+
+        T3 = (transX(self.a2 * np.cos(theta3)) 
+              @ transY(self.a2 * np.sin(theta3)) 
+              @ rotation_x(math.pi/2) 
+              @ transX(self.a3))
+
+        T4 = rotation_z(theta4) @ transZ(self.d3)
+
+        # Build transformation chain:
+        # transforms = [Tb] 
+        # for tf in [Tb_mb,T1,T2, T3, T4]: 
+        transforms = [T1] 
+        for tf in [T2, T3, T4]: 
+            transforms.append(transforms[-1]@tf)
+
+        # self.transforms = transforms
+        return transforms
+    
+    
+    
+    def jacobianLink(self,link, psi_r=0.0): # Needed in Exercise 2
+        '''
+            Function builds a Jacobian for the end-effector of a robot,
+            described by a list of kinematic transformations and a list of joint types.
+
+            Arguments:
+            T (list of Numpy array): list of transformations along the kinematic chain of the robot (from the base frame)
+            revolute (list of Bool): list of flags specifying if the corresponding joint is a revolute joint
+            link(integer): index of the link for which the Jacobian is computed
+
+            Returns:
+            (Numpy array): end-effector Jacobian
+        '''
+        
+        J_link = self.Jacobian()
+        J_link[:, link:] = 0
+
+        return J_link
+
     def getEETransform(self):
-        """Return end-effector transform (last in the chain)."""
+        """Get the end-effector transform from the chain."""
         return self.transforms[-1]
 
     def getEEJacobian(self):
-        """Return full analytical Jacobian (6x6)."""
-        return self.Jacobian()
-
+        """Return full analytical Jacobian."""
+        return self.Jacobian(psi_r=0.0)[:,-1]
 
     def getJointPos(self, joint):
-        """Return joint value by index (0 = base angular, 1 = base linear, 2-5 = joints)."""
-        if joint < 2:
-            return self.base_pose[joint, 0]
-        return self.manipulator.getJointPos(joint - 2)
-    
+        return self.q[joint,0]
+
+    def getDOF(self):
+        return len(self.q)
+
+    def update(self, dq, dt,state):
+        # self.q += dq * dt
+        # self.theta, self.theta2, self.theta3, self.theta4 = self.q.flatten()
+        # self.T = self.kinematics_chain()
+        # self.q += dq[2:].reshape(-1,1) * dt
+
+        # x, y, yaw = state[0], state[1], state[2]
+        x = state[0, 0]
+        y = state[1, 0]
+        yaw = state[2, 0]
+
+        Tb = self.world_to_base_transform(x, y, yaw)
+        self.transforms = self.kinematics_chain(self.q, Tb)        
+    def update_joints(self, q,state):
+        # self.q = q
+        # self.theta, self.theta2, self.theta3, self.theta4 = q.flatten()
+        # # self.transforms = self.kinematics()
+        # self.transforms = self.kinematics_chain()
+        self.q = q
+        # x, y, yaw = state[0], state[1], state[2]
+        x = state[0, 0]
+        y = state[1, 0]
+        yaw = state[2, 0]
+
+        Tb = self.world_to_base_transform(x, y, yaw)
+        self.theta, self.theta2, self.theta3, self.theta4 = self.q.flatten()
+        self.transforms = self.kinematics_chain(self.q, Tb)
     def getLinkJacobian(self, link):
-        """
-        Return Jacobian with zeroed columns beyond the link.
-        Used by task classes that depend on link-specific Jacobians.
-        """
-        J_full = self.Jacobian()
-        J_full[:, link:] = 0
-        return J_full
+        return self.jacobianLink(link, psi_r=0.0)
+    
+
+
 
     def getLinkTransformation(self, link):
-        """
-        Return transformation matrix of a specific link.
-        Assumes chain was updated with compute_kinematics_chain().
-        """
-        return self.transforms[link - 1]
+        return self.transforms[link-1]
 
-    @property
-    def q(self):
-        """Return current joint angles of the manipulator."""
-        return self.manipulator.q
+
+# Example usage:
+if __name__ == "__main__":
+    arm = Manipulator()
+    arm.update_joints(np.array([[0.1], [-0.2], [0.3], [0.4]]))
+    print("End-effector Transform:\n", arm.getEETransform())
+    print("Jacobian (Analytical):\n", arm.getEEJacobian())
+    print("Jacobian (Chain-based):\n", arm.jacobian_chain())
+
 

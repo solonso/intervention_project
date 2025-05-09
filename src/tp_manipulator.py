@@ -3,16 +3,19 @@ import rospy
 import numpy as np
 from std_msgs.msg import Float64MultiArray
 from geometry_msgs.msg import PoseStamped
+import tf.transformations
 from visualization_msgs.msg import Marker 
 from manipulator import Manipulator         
 from common import *
 from subtasks import *
 from sensor_msgs.msg import JointState
 from scipy.spatial.transform import Rotation as R 
+from mobilemanipulator import MobileManipulator
+import tf
 
 class TaskPriority:
     def __init__(self):
-        self.robot = Manipulator()
+        self.robot = MobileManipulator()
         self.q = self.robot.q
 
         # self.goals = [
@@ -21,6 +24,8 @@ class TaskPriority:
         #     np.array([0.20,   0.1968, -0.1000]),
         #     np.array([0.0656, 0.1760, -0.055])
         # ]
+
+        self.state= np.zeros(3).reshape(3,1)
 
         # for testing
         self.goals = [
@@ -73,7 +78,15 @@ class TaskPriority:
     # def save_error_log(self):
     #     np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", self.error_log, delimiter=",")
     #     rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
+    def odom_cbk(self, odom_msg):
+        q = odom_msg.pose.pose.orientation
+        _, _, yaw = tf.transformations.euler_from_quaternion((q.x, q.y, q.z, q.w))
 
+        self.state = np.array([
+            [odom_msg.pose.pose.position.x],
+            [odom_msg.pose.pose.position.y],
+            [yaw]
+        ])
     def save_error_log(self):
         tasks_array = np.array(self.tasks_log).T  # shape (time_steps, num_tasks)
         np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", tasks_array, delimiter=",")
@@ -90,7 +103,7 @@ class TaskPriority:
     def solve_task_priority(self, tasks):
         P = np.eye(self.robot.getDOF())
         dq = np.zeros((self.robot.getDOF(), 1))
-        self.robot.update(0.0, 0.0)
+        self.robot.update(0.0, 0.0,self.state)
         for task in tasks:
             task.update(self.robot)
             if task.isActive():
@@ -155,7 +168,7 @@ class TaskPriority:
             # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=0)  # Ensure shape (1,1)
         ]
         
-        self.robot.update_joints(self.q)
+        self.robot.update_joints(self.q,self.state)
         dq = self.solve_task_priority(tasks)
 
         for task in tasks:
