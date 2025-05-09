@@ -207,4 +207,5 @@
 			<origin xyz= "0.0274 0 -0.027" rpy = " 0 0 0" />
 		</joint>
 	</xacro:macro>
+	<xacro:swiftpro prefix=""/>
 </robot>

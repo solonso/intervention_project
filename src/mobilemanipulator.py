@@ -29,8 +29,8 @@ class MobileManipulator:
         # self.tool_drop = 0.0
 
         # Revolute joints: All four joints are revolute
-        self.revolute = [True, False,True, True, True, True]
-
+        self.joint_types = [True, False,True, True, True, True]
+        self.transforms = None
         
         # self.update(0.0, 0.0)
 
@@ -52,6 +52,99 @@ class MobileManipulator:
             [ 0,   0, 0, 1]
         ])
         return T
+    # def Jacobian(self):
+    #     # Simpli`fied and corrected Jacobian calculation
+    #     x, y, psi = self.state.flatten()
+    #     theta1, theta2, theta3, theta4 = self.q.flatten()
+        
+    #     d = self.a13 - self.d2 * np.sin(theta2) + self.a2 * np.cos(theta3)
+    #     # End-effector position
+    #     T_ee = self.getEETransform()
+    #     p_ee = T_ee[:3, 3]
+        
+    #     # Base frame origin
+    #     p_base = np.array([x, y, 0])
+        
+    #     # Jacobian columns
+    #     J = np.zeros((6, 6))
+        
+    #     # Base rotation (revolute)
+    #     z_axis = np.array([0, 0, 1])
+    #     J[:3, 0] = [0,0,0]#np.cross(z_axis, p_ee - p_base)  # Linear
+    #     J[3:, 0] = z_axis                           # Angular
+        
+    #     # Base translation (prismatic)
+    #     J[:3, 1] = [0,0,0]#np.array([np.cos(psi), np.sin(psi), 0])  # Linear
+    #     J[3:, 1] = 0                                        # Angular
+        
+    #     # Arm joints (existing calculation)
+    #     cos1, sin1 = np.cos(theta1), np.sin(theta1)
+    #     cos2, sin2 = np.cos(theta2), np.sin(theta2)
+    #     cos3, sin3 = np.cos(theta3), np.sin(theta3)
+        
+    #     Jv = np.array([
+    #         [-sin1*d, -self.d2*cos1*cos2, -self.a2*sin3*cos1, 0],
+    #         [cos1*d, -self.d2*sin1*cos2, -self.a2*sin3*sin1, 0],
+    #         [0, self.d2*sin2, -self.a2*cos3, 0]
+    #     ])
+    #     Jw = np.array([
+    #         [0, 0, 0, 0],
+    #         [0, 0, 0, 0],
+    #         [1, 0, 0, 1]
+    #     ])
+        
+    #     J[:, 2:] = np.vstack((Jv, Jw))
+    #     return J
+    
+    # def Jacobian(self):
+    #     # --- unpack base state and arm joints
+    #     xb, yb, psi = self.state.flatten()
+    #     theta, theta2, theta3, theta4 = (
+    #         self.theta, self.theta2, self.theta3, self.theta4
+    #     )
+
+    #     # --- compute EE pos (On) in world
+    #     T = self.transforms[2]             # full 4×4 world→EE
+    #     On = T[:3, 3]                      # [x_n, y_n, z_n]
+
+    #     # --- WORLD z-axis
+    #     z0 = np.array([0.0, 0.0, 1.0])
+
+    #     # --- ORIGIN of joint-0 in world (base frame origin)
+    #     O0 = np.array([xb, yb, 0.0])
+
+    #     # --- COLUMN 1: revolute yaw about world-Z
+    #     J1v = np.cross(z0, On - O0)        # 3×1
+    #     J1w = z0.copy()                    # 3×1
+    #     J1  = np.vstack((J1v.reshape(3,1), J1w.reshape(3,1)))
+
+    #     # --- COLUMN 2: prismatic along base-X → axis = [cosψ, sinψ, 0]
+    #     axis2 = np.array([np.cos(psi), np.sin(psi), 0.0])
+    #     J2v = axis2.reshape(3,1)
+    #     J2w = np.zeros((3,1))
+    #     J2  = np.vstack((J2v, J2w))
+
+    #     # --- your existing arm Jacobian blocks (unchanged)
+    #     cos1, sin1 = np.cos(theta+psi), np.sin(theta+psi)
+    #     cos2, sin2 = np.cos(theta2),       np.sin(theta2)
+    #     cos3, sin3 = np.cos(theta3),       np.sin(theta3)
+    #     d = self.a13 - self.d2*sin2 + self.a2*cos3
+
+    #     Jv = np.array([
+    #         [-sin1 * d, -self.d2*cos1*cos2,  -self.a2*sin3*cos1, 0],
+    #         [ cos1 * d, -self.d2*sin1*cos2,  -self.a2*sin3*sin1, 0],
+    #         [         0,   self.d2*sin2,      -self.a2*cos3,     0]
+    #     ])
+    #     Jw = np.array([
+    #         [0, 0, 0, 0],
+    #         [0, 0, 0, 0],
+    #         [1, 0, 0, 1]
+    #     ])
+
+    #     # --- finally, stitch them together:
+    #     # [ J1 | J2 |  Jv  ]
+    #     # [     |    |  Jw ]
+    #     return np.hstack([J1, J2, np.vstack((Jv, Jw))])
 
     def Jacobian(self):
 
@@ -64,7 +157,8 @@ class MobileManipulator:
         cos2, sin2 = np.cos(theta2), np.sin(theta2)
         cos3, sin3 = np.cos(theta3), np.sin(theta3)
         d = a13 - d2 * sin2 + a2 * cos3
-         # Base contribution (derivative wrt yaw motion)
+        # Base contribution (derivative wrt yaw motion)
+        
         J1 = np.array([
             [ d * cos1 - distance * np.sin(psi_r) ],
             [ d * sin1 + distance * np.cos(psi_r) ],
@@ -94,7 +188,7 @@ class MobileManipulator:
             [0, 0, 0, 0],
             [1, 0, 0, 1]
         ])
-        return np.hstack([J1,J2,np.vstack((Jv, Jw))])
+        return np.vstack((Jv, Jw))#np.hstack([J1,J2,np.vstack((Jv, Jw))])
 
     
     def base_to_manipulator_transform(self):
@@ -156,7 +250,7 @@ class MobileManipulator:
             transforms.append(transforms[-1]@tf)
 
         # self.transforms = transforms
-        return transforms
+        return transforms[2:]
     
         
     
@@ -194,18 +288,18 @@ class MobileManipulator:
         return self.q[joint,0]
 
     def getDOF(self):
-        return len(self.revolute)
+        return len(self.joint_types)
 
     def update(self, dq, dt, state):
-        self.q += dq[2:].reshape(-1,1) * dt
-
+        # self.q += dq[2:].reshape(-1,1) * dt
+        pass
         # x, y, yaw = state[0], state[1], state[2]
-        x = state[0, 0]
-        y = state[1, 0]
-        yaw = state[2, 0]
+        # x = state[0, 0]
+        # y = state[1, 0]
+        # yaw = state[2, 0]
 
-        Tb = self.world_to_base_transform(x, y, yaw)
-        self.transforms = self.kinematics_chain(self.q, Tb)
+        # Tb = self.world_to_base_transform(x, y, yaw)
+        # self.transforms = self.kinematics_chain(self.q, Tb)
     
     def update_joints(self, q, state):
         self.q = q

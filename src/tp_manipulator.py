@@ -39,10 +39,10 @@ class TaskPriority:
         #     ]
         if goal is None:
             self.goals = [
-                    # np.array([0.1853, 0.1502, -0.1230]),
+                    np.array([0.1853, 0.1502, -0.1230]),
                     # np.array([0.1701, 0.1561, -0.161]),
                     # np.array([0.20,   0.1968, -0.1000]),
-                    np.array([2.023679308731907, 0.0006081776229313468, -0.4])
+                    # np.array([2.023679308731907, 0.0006081776229313468, -0.4])
             ]
         else:
             self.goals = [goal]
@@ -136,9 +136,9 @@ class TaskPriority:
             self.q = q
 
     def solve_task_priority(self, tasks):
-        P = np.eye(self.robot.getDOF())
-        dq = np.zeros((self.robot.getDOF(), 1))
-        self.robot.update(dq,0,self.state)
+        P = np.eye(self.robot.getDOF()-2)
+        dq = np.zeros((self.robot.getDOF()-2, 1))
+        # self.robot.update(dq,0,self.state)
 
         # dq = np.zeros((self.robot.getDOF(), 1)) 
         # self.robot.update(dq, 0.0)
@@ -148,14 +148,14 @@ class TaskPriority:
                 J = task.getJacobian()
                 err = task.getError()
                 J_bar = J @ P
-                # J_DLS = DLS(J_bar, 0.01)
-                W =np.diag([0.5, 0.5, 1, 1, 1, 1])
-                J_DLS = DLS_weighted(J_bar, 0.01, W)
+                J_DLS = DLS(J_bar, 0.01)
+                # W =np.diag([0.5, 0.5, 1, 1, 1, 1])
+                # J_DLS = DLS_weighted(J_bar, 0.01, W)
                 J_pinv = np.linalg.pinv(J_bar)
                 dq += J_DLS @ (err - J @ dq)
                 P -= J_pinv @ J_bar
 
-        dq *= 0.1 #np.clip(dq, -0.3, 0.3)
+        dq *= 0.2 #np.clip(dq, -0.3, 0.3)
 
         if not hasattr(self, 'tasks_log'):
             self.tasks_log = [[] for _ in range(len(tasks))]
@@ -166,7 +166,7 @@ class TaskPriority:
             else:
                 self.tasks_log[i].append(0.0)
 
-        return dq.reshape(self.robot.getDOF(), 1)
+        return dq.reshape(self.robot.getDOF()-2, 1)
     
     def send_velocity(self, dq):
         joint_msg = Float64MultiArray()
@@ -181,7 +181,33 @@ class TaskPriority:
         wheel_msg = Float64MultiArray()
         wheel_msg.data = [v_r, v_l]
         self.wheel_pub.publish(wheel_msg)
-    
+  
+    # def send_velocity(self, dq):
+    #     # Apply velocity limits
+    #     MAX_LINEAR = 0.5  # m/s
+    #     MAX_ANGULAR = 1.0  # rad/s
+    #     MAX_JOINT = 0.5    # rad/s
+        
+    #     # Base commands
+    #     w = np.clip(dq[0, 0], -MAX_ANGULAR, MAX_ANGULAR)  # Rotation
+    #     v = np.clip(dq[1, 0], -MAX_LINEAR, MAX_LINEAR)    # Translation
+        
+    #     # Convert to wheel velocities
+    #     v_r = (2*v + w*self.wheel_base) / (2*self.wheel_radius)
+    #     v_l = (2*v - w*self.wheel_base) / (2*self.wheel_radius)
+        
+    #     # Arm commands
+    #     joint_vels = np.clip(dq[2:, 0], -MAX_JOINT, MAX_JOINT)
+        
+    #     # Publish commands
+    #     wheel_msg = Float64MultiArray()
+    #     wheel_msg.data = [v_r, v_l]
+    #     self.wheel_pub.publish(wheel_msg)
+        
+    #     joint_msg = Float64MultiArray()
+    #     joint_msg.data = joint_vels.tolist()
+    #     self.vel_pub.publish(joint_msg)
+
     def control_loop(self, event):
         if rospy.is_shutdown():
             
@@ -219,7 +245,7 @@ class TaskPriority:
             # ),
 
 
-            Position3D("EE Position", current_goal, self.robot, link=6),
+            Position3D("EE Position", current_goal, self.robot, link=4),
             # Orientation3D("end effector orientation", np.array([0]), self.robot, link=4), 
             # Configuration3D("joint configuration", current_goal, self.robot, link=4),
             # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=0)  # Ensure shape (1,1)
@@ -282,10 +308,10 @@ class TaskPriority:
         else:
             self.wait_counter = 0
 
-        # msg = Float64MultiArray()
-        # msg.data = dq.flatten().tolist()
-        # self.vel_pub.publish(msg)
-        self.send_velocity(dq)
+        msg = Float64MultiArray()
+        msg.data = dq.flatten().tolist()
+        self.vel_pub.publish(msg)
+        # self.send_velocity(dq)
 
 def main():
     rospy.init_node('task_priority_node', anonymous=True)
