@@ -18,7 +18,7 @@ class Position3D(Task):
 
     def update(self, robot):
         self.J = robot.getLinkJacobian(self.link)[0:3]
-        T = robot.getLinkTransformation(self.link)[0:3]
+        T = robot.getLinkTransformation()[0:3]
         sigma = T[:3, 3].reshape(3, 1)
         self.err = self.getDesired().reshape(3,1) - sigma.reshape(3,1)
         self.error_norm.append(np.linalg.norm(self.err))

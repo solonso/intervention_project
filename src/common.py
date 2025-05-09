@@ -105,6 +105,26 @@ def DLS(A, damping):
     DLS = A.T @ np.linalg.inv(A_mult + (damping**2 * np.eye(A.shape[0])))
     return DLS
 
+def W_DLS(A, damping, weight):
+    """
+    Compute the weighted damped least-squares (DLS) solution to the matrix inverse problem.
+
+    Args:
+    A (numpy.ndarray): Matrix to be inverted.
+    damping (float): Damping factor.
+    weight (numpy.ndarray): Weights for each element.
+
+    Returns:
+    numpy.ndarray: Inversion of the input matrix using DLS.
+    """
+    w = np.diag(weight)  # Create a diagonal matrix from the weight vector
+    w_i = np.linalg.inv(w)  # Invert the weight matrix
+
+    A_damped = A @ w_i @ A.T + damping**2 * np.eye(A.shape[0])  # Compute the damped matrix
+    A_damped_inv = np.linalg.inv(A_damped)  # Invert the damped matrix
+    A_DLS = w_i @ A.T @ A_damped_inv  # Compute the DLS solution
+    return A_DLS
+
 def DLS_weighted(J, damping, W=None ):
     n = J.shape[1]
     if W is None:

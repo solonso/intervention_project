@@ -53,6 +53,37 @@ class MobileManipulator:
         ])
         return T
 
+    def kinematics_chains(self, q, Tb):
+        """Compute the transformation chain based on joint angles."""
+        theta, theta2, theta3, theta4 =  q[0,0], q[1,0], q[2,0], q[3,0]
+
+        a2, d2, a13, tool_drop = self.a2, self.d2, self.a13, self.tool_drop
+
+        d = a13 - d2 * np.sin(theta2) + a2 * np.cos(theta3)
+        x = d * np.cos(theta)
+        y = d * np.sin(theta)
+        z = self.d3-self.d1-self.d2*np.cos(theta2)-self.a2*np.sin(theta3)#-(tool_drop + d2 * np.cos(theta2) + a2 * np.sin(theta3))
+        yaw = theta + theta4
+        cy, sy = np.cos(yaw), np.sin(yaw)
+
+        Tb_mb = self.base_to_manipulator_transform()
+
+        T = np.array([        # Final transform from base to end-effector
+            [cy, -sy, 0, x],
+            [sy,  cy, 0, y],
+            [ 0,   0, 1, z],
+            [ 0,   0, 0, 1]
+        ])
+
+        # Build transformation chain:
+        transforms = [Tb] 
+        for tf in [Tb_mb,T]: 
+            transforms.append(transforms[-1]@tf)
+
+        # self.transforms = transforms
+        return transforms
+
+
     def Jacobian(self):
 
         psi_r = self.state[2, 0]
@@ -84,11 +115,18 @@ class MobileManipulator:
             [ 0 ]
         ])
 
+        # Jv = np.array([
+        #     [-sin1 * d, -d2 * cos1 * cos2,  -a2 * sin3 * cos1, 0],
+        #     [ cos1 * d, -d2 * sin1 * cos2, -a2 * sin3 * sin1, 0],
+        #     [           0,  d2 * sin2       , -a2 * cos3      , 0]
+        # ])
+
         Jv = np.array([
-            [-sin1 * d, -d2 * cos1 * cos2,  -a2 * sin3 * cos1, 0],
-            [ cos1 * d, -d2 * sin1 * cos2, -a2 * sin3 * sin1, 0],
+            [cos1 * d, -d2 * sin1 * cos2,  -a2 * sin3 * sin1, 0],
+            [ sin1 * d, d2 * cos1 * cos2, a2 * sin3 * cos1, 0],
             [           0,  d2 * sin2       , -a2 * cos3      , 0]
         ])
+
         Jw = np.array([
             [0, 0, 0, 0],
             [0, 0, 0, 0],
@@ -205,7 +243,8 @@ class MobileManipulator:
         yaw = state[2, 0]
 
         Tb = self.world_to_base_transform(x, y, yaw)
-        self.transforms = self.kinematics_chain(self.q, Tb)
+        # self.transforms = self.kinematics_chain(self.q, Tb)
+        self.transforms = self.kinematics_chains(self.q, Tb)
     
     def update_joints(self, q, state):
         self.q = q
@@ -217,11 +256,13 @@ class MobileManipulator:
 
         Tb = self.world_to_base_transform(x, y, yaw)
         self.theta, self.theta2, self.theta3, self.theta4 = self.q.flatten()
-        self.transforms = self.kinematics_chain(self.q, Tb)
+        # self.transforms = self.kinematics_chain(self.q, Tb)
+        self.transforms = self.kinematics_chains(self.q, Tb)
 
 
     def getLinkJacobian(self, link):
         return self.jacobianLink(link)
 
-    def getLinkTransformation(self, link):
-        return self.transforms[link-1]
+    def getLinkTransformation(self):
+        return self.transforms[-1]
+    

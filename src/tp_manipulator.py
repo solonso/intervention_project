@@ -27,25 +27,14 @@ class TaskPriority:
         self.wheel_radius = 0.035
         self.wheel_base = 0.23
 
-        # if goal is not None and goal.size > 0:
-        #     self.goals = goal.reshape(3,1)
-        # else:
-        #     # for testing
-        #     self.goals = [
-        #         # np.array([0.1853, 0.1502, -0.1230]),
-        #         # np.array([0.1701, 0.1561, -0.161]),
-        #         # np.array([0.20,   0.1968, -0.1000]),
-        #         np.array([2.023679308731907, 0.0006081776229313468, -0.4])
-        #     ]
-        if goal is None:
-            self.goals = [
-                    # np.array([0.1853, 0.1502, -0.1230]),
-                    # np.array([0.1701, 0.1561, -0.161]),
-                    # np.array([0.20,   0.1968, -0.1000]),
-                    np.array([2.023679308731907, 0.0006081776229313468, -0.4])
+        self.goals = [
+                    # np.array([0.3, 0.0, -0.25]),
+                    np.array([0.30, -0.1, -0.1]),
+                    np.array([0.20, -0.1, -0.2]),
+                    np.array([0.35, -0.1, -0.15]),
+                    # np.array([2.023679308731907, 0.0006081776229313468, -0.25])
             ]
-        else:
-            self.goals = [goal]
+            
         self.goal_idx = 0
         self.wait_counter = 0
         self.goal_wait_steps = 150
@@ -148,15 +137,18 @@ class TaskPriority:
                 J = task.getJacobian()
                 err = task.getError()
                 J_bar = J @ P
-                # J_DLS = DLS(J_bar, 0.01)
-                W =np.diag([0.5, 0.5, 1, 1, 1, 1])
-                J_DLS = DLS_weighted(J_bar, 0.01, W)
+                # J_DLS = DLS(J_bar, 0.1)
+                # W = [1, 1, 1, 1, 1, 1]
+                # W = np.diag([1000.0, 1000.0, 1.0, 1.0, 1.0, 1.0])
+                # J_DLS = DLS_weighted(J_bar, 0.01, W)
+                W = [100000000.0, 100000000.0, 1.0, 1.0, 1.0, 1.0]
+                # W = [1.0, 1.0, 1000.0, 1000.0, 1000.0, 1000.0]
+                J_DLS = W_DLS(J_bar, 0.01, W)
                 J_pinv = np.linalg.pinv(J_bar)
                 dq += J_DLS @ (err - J @ dq)
                 P -= J_pinv @ J_bar
 
-        dq *= 0.1 #np.clip(dq, -0.3, 0.3)
-
+        dq *= 0.2 #np.clip(dq, -0.3, 0.3)
         if not hasattr(self, 'tasks_log'):
             self.tasks_log = [[] for _ in range(len(tasks))]
 
