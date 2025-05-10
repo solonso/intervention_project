@@ -6,7 +6,7 @@ from std_msgs.msg import Bool
 from nav_msgs.msg import Odometry, OccupancyGrid
 from geometry_msgs.msg import PoseStamped
 from NextBestView import compute_NBV
-from MyBehaviours.turtlebot_online_path_planning_node_conti import OnlinePlanner
+from PlanBehavior.turtlebot_online_path_planning_node_conti import OnlinePlanner
 import tf.transformations
 from visualization_msgs.msg import Marker, MarkerArray
 from geometry_msgs.msg import PoseArray, Pose,Point,Quaternion

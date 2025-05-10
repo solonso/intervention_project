@@ -6,7 +6,7 @@ from tqdm import tqdm
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Path
 # from pick_up_objects_task.srv import CheckPath
-from MyBehaviours.dubins import Dubins
+from PlanBehavior.dubins import Dubins 
 
 def wrap_angle(angle):
     return (angle + (2.0 * np.pi * np.floor((np.pi - angle) / (2.0 * np.pi))))

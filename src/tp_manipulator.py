@@ -19,36 +19,36 @@ import numpy as np
 import rospkg
 
 class TaskPriority:
-    def __init__(self, goal=None):
-        self.robot = MobileManipulator()
+    def __init__(self,robot, goals,tasks,tolerance,weight,use_timer=True):
         self.state= np.zeros(3).reshape(3,1)
+        self.robot = robot
         self.q = np.zeros(self.robot.getDOF())
-
         self.wheel_radius = 0.035
         self.wheel_base = 0.23
-
-        self.goals = [
-                    # np.array([0.3, 0.0, -0.25]),
-                    np.array([0.30, -0.1, -0.1]),
-                    np.array([0.20, -0.1, -0.2]),
-                    np.array([0.35, -0.1, -0.15]),
-                    # np.array([2.023679308731907, 0.0006081776229313468, -0.25])
-            ]
-            
+        self.goals = None
+        # self.goals = [
+        #             # np.array([0.3, 0.0, -0.25]),
+        #             np.array([0.30, -0.1, -0.1]),
+        #             np.array([0.20, -0.1, -0.2]),
+        #             np.array([0.35, -0.1, -0.15]),
+        #             # np.array([2.023679308731907, 0.0006081776229313468, -0.25])
+        #     ]
+        self.goals = goals
+        self.tolerance = tolerance
+        self.tasks = tasks
+        self.weights = weight
         self.goal_idx = 0
         self.wait_counter = 0
         self.goal_wait_steps = 150
-        self.error_log = []
-        self.last_time = rospy.Time.now()
-
-        rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
+        self.error_log = [] 
+        self.last_time = rospy.Time.now() 
+        # rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
 
         self.joint_state_topic = rospy.get_param("~joint_state_topic", "/turtlebot/joint_states")
         self.velocity_command_topic = rospy.get_param("~velocity_command_topic", "/turtlebot/swiftpro/joint_velocity_controller/command")
         # self.joint_names = rospy.get_param("~joint_names", ['swiftpro/joint1', 'swiftpro/joint2', 'swiftpro/joint3', 'swiftpro/joint4'])
         joint_names_str = rospy.get_param("~joint_names", "turtlebot/swiftpro/joint1,turtlebot/swiftpro/joint2,turtlebot/swiftpro/joint3,turtlebot/swiftpro/joint4")
         self.joint_names = joint_names_str.split(",")
-
 
         rospy.Subscriber(self.joint_state_topic, JointState, self.joint_state_callback)
         rospy.Subscriber("/turtlebot/kobuki/odom", Odometry, self.odom_cbk)
@@ -59,8 +59,8 @@ class TaskPriority:
         self.pose_EE_pub = rospy.Publisher('pose_EE', PoseStamped, queue_size=10)
         # self.goal_pub = rospy.Publisher('goal', PoseStamped, queue_size=10)
         # self.marker_pub = rospy.Publisher('visualization_marker', Marker, queue_size=10)
-        
-        self.control_timer = rospy.Timer(rospy.Duration(0.05), self.control_loop)
+        if use_timer:
+            self.control_timer = rospy.Timer(rospy.Duration(0.05), self.control_loop)
         self.visualizer = rospy.Publisher("/vis_goal_n_pose",Float64MultiArray,queue_size=1)
        
         self.marker_pub = rospy.Publisher('visualization_marker_array', MarkerArray, queue_size=10)
@@ -111,13 +111,13 @@ class TaskPriority:
             [yaw]
         ])
 
-    def save_error_log(self):
-        rospack = rospkg.RosPack()
-        pkg_path = rospack.get_path("intervention_project")
-        save_path = f"{pkg_path}/error_log.csv"
-        tasks_array = np.array(self.tasks_log).T
-        np.savetxt(save_path, tasks_array, delimiter=",")
-        rospy.loginfo(f"Saved error norm log to {save_path}")
+    # def save_error_log(self):
+    #     rospack = rospkg.RosPack()
+    #     pkg_path = rospack.get_path("intervention_project")
+    #     save_path = f"{pkg_path}/error_log.csv"
+    #     tasks_array = np.array(self.tasks_log).T
+    #     np.savetxt(save_path, tasks_array, delimiter=",")
+    #     rospy.loginfo(f"Saved error norm log to {save_path}")
         
     def joint_state_callback(self, data):
         if data.name == self.joint_names:
@@ -141,9 +141,9 @@ class TaskPriority:
                 # W = [1, 1, 1, 1, 1, 1]
                 # W = np.diag([1000.0, 1000.0, 1.0, 1.0, 1.0, 1.0])
                 # J_DLS = DLS_weighted(J_bar, 0.01, W)
-                W = [100000000.0, 100000000.0, 1.0, 1.0, 1.0, 1.0]
+                # W = [100000000.0, 100000000.0, 1.0, 1.0, 1.0, 1.0]
                 # W = [1.0, 1.0, 1000.0, 1000.0, 1000.0, 1000.0]
-                J_DLS = W_DLS(J_bar, 0.01, W)
+                J_DLS = W_DLS(J_bar, 0.01,self.weights)
                 J_pinv = np.linalg.pinv(J_bar)
                 dq += J_DLS @ (err - J @ dq)
                 P -= J_pinv @ J_bar
@@ -175,12 +175,17 @@ class TaskPriority:
         self.wheel_pub.publish(wheel_msg)
     
     def control_loop(self, event):
+        self.run_control_loop()
+
+    def run_control_loop(self):
         if rospy.is_shutdown():
             
             return
         current_goal = self.goals[self.goal_idx].reshape(3, 1)
-        # current_goal = self.goals[self.goal_idx].reshape(4, 1)
-        tasks = [
+        # for i, task in enumerate(self.tasks):
+            # current_goal = self.goals[i][self.goal_idx[i]].reshape(3, 1)
+            # task.setDesired(self.goals[self.goal_idx].reshape(3, 1))  
+        # tasks = [
             #[upper_limit, upper_activation, lower_limit, lower_activation]
             # JointLimits(
             #     "Joint 1 limit",
@@ -211,23 +216,23 @@ class TaskPriority:
             # ),
 
 
-            Position3D("EE Position", current_goal, self.robot, link=6),
+            # Position3D("EE Position", current_goal, self.robot, link=6),
             # Orientation3D("end effector orientation", np.array([0]), self.robot, link=4), 
             # Configuration3D("joint configuration", current_goal, self.robot, link=4),
             # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=0)  # Ensure shape (1,1)
-        ]
+        # ]
 
         now = rospy.Time.now()
         dt = (now - self.last_time).to_sec()
         self.last_time = now
 
         self.robot.update_joints(self.q,self.state)
-        dq = self.solve_task_priority(tasks)
+        dq = self.solve_task_priority(self.tasks)
 
         
         # self.robot.update(dq, dt, self.state)  # now uses real dt
         # self.q = self.robot.q
-        for task in tasks:
+        for task in self.tasks:
             task.update(self.robot)
 
         T = self.robot.getEETransform()
@@ -258,19 +263,19 @@ class TaskPriority:
         pos = T[:3, 3]
         # rospy.loginfo("Current EE position: x=%.4f, y=%.4f, z=%.4f", pos[0], pos[1], pos[2])
 
-        error = tasks[-1].getError()
+        error = self.tasks[-1].getError()
         # print(error)
         err_norm = np.linalg.norm(error)
 
         ### error log ###
         self.error_log.append(err_norm)
-
-
+ 
         if err_norm < 0.01:
             self.wait_counter += 1
-            if self.wait_counter >= self.goal_wait_steps:
+            if self.wait_counter > self.goal_wait_steps:
                 self.goal_idx = (self.goal_idx + 1) % len(self.goals)
                 self.wait_counter = 0
+                
         else:
             self.wait_counter = 0
 
@@ -278,14 +283,77 @@ class TaskPriority:
         # msg.data = dq.flatten().tolist()
         # self.vel_pub.publish(msg)
         self.send_velocity(dq)
+    
+    def run_control_step(self):
+        """Execute a single step of the task-priority control behavior."""
+        now = rospy.Time.now()
+        dt = (now - self.last_time).to_sec()
+        self.last_time = now
+
+        self.robot.update_joints(self.q,self.state)
+        dq = self.solve_task_priority(self.tasks)
+
+        for task in self.tasks:
+            task.update(self.robot)
+
+        T = self.robot.getEETransform()
+        goal = np.array(self.goals).flatten() 
+        T_flat = T.flatten()
+        msg = Float64MultiArray(data=np.concatenate((goal, T_flat)).tolist())
+
+        transforms = self.robot.getTransforms()
+        m_arr = MarkerArray()
+        for idx, T in enumerate(transforms):
+            ns = f"link_{idx}"
+            sphere = self.create_sphere_marker(
+                frame_id='world_ned',
+                ns=ns,
+                marker_id=idx,
+                transform=T,
+                scale=0.06,
+                color=(0.0, 0.8, 0.2, 0.4)
+            )
+            m_arr.markers.append(sphere)
+
+        # Publish markers
+        self.marker_pub.publish(m_arr)
+
+        self.visualizer.publish(msg)
+
+        # NEW: Print EE position
+        pos = T[:3, 3]
+        # rospy.loginfo("Current EE position: x=%.4f, y=%.4f, z=%.4f", pos[0], pos[1], pos[2])
+
+        error = self.tasks[-1].getError()
+        # print(error)
+        err_norm = np.linalg.norm(error)
+
+        ### error log ###
+        self.error_log.append(err_norm)
+ 
+        return dq,err_norm 
 
 def main():
     rospy.init_node('task_priority_node', anonymous=True)
-    rospy.sleep(1)
-    TaskPriority()
-    rospy.spin()
+    goals = [ 
+                np.array([0.30, -0.1, -0.1]),
+                np.array([0.20, -0.1, -0.2]),
+                np.array([0.35, -0.1, -0.15])
+        ]
+    
+    robot = MobileManipulator()
+    # Dummy tasks (replace with real ones)
+    tasks = [
+        Position3D("EE Position", goals[0].reshape(3, 1), robot, link=6),  # Ensure robot gets assigned later
+            ]
 
+    TaskPriority(robot=robot, goals=goals, tasks=tasks, tolerance=0.01)
+ 
+    rospy.spin()
+    # rospy.Timer(rospy.Duration(0.05), controller.control_loop) 
+     
 if __name__ == '__main__':
+        
     try:
         main()
     except rospy.ROSInterruptException:

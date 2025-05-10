@@ -1,0 +1,34 @@
+import numpy as np
+import py_trees
+from tp_manipulator import TaskPriority
+from mobilemanipulator import MobileManipulator
+from subtasks import Position3D
+
+class MoveArm(py_trees.behaviour.Behaviour):
+    def __init__(self, name):
+        super().__init__(name) 
+        self.tolerance = 0.01
+        self.current_idx = 0
+        self.robot = MobileManipulator()
+        self.tp = None
+        self.blackboard = py_trees.blackboard.Client(name="blackboard")
+        self.blackboard.register_key(key="goal", access=py_trees.common.Access.READ)
+
+    def setup(self):
+        goal = np.array(self.blackboard.goal).reshape(3, 1)  # Ensures proper shape
+        self.tasks = [Position3D("EE Position", goal, self.robot, link=6)]
+        self.tp = TaskPriority(robot=self.robot, goals=[goal], tasks=self.tasks,\
+                               tolerance=self.tolerance, use_timer=False, \
+                               weight=[100000,100000,1,1,1,1]
+                              )
+        return True
+        
+
+    def update(self):
+        dq,err_norm = self.tp.run_control_step()
+        self.tp.send_velocity(dq)
+        if err_norm < self.tolerance: 
+            return py_trees.common.Status.SUCCESS
+        else:
+            return py_trees.common.Status.RUNNING
+ 

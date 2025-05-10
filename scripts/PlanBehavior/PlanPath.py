@@ -8,7 +8,7 @@ import py_trees
 from nav_msgs.msg import Odometry
 # from online_planning_conti import compute_path
 # from online_planning_conti import StateValidityChecker
-from MyBehaviours.turtlebot_online_path_planning_node_conti import OnlinePlanner
+from PlanBehavior.turtlebot_online_path_planning_node_conti import OnlinePlanner
 import math
 import tf
 from tf.transformations import quaternion_from_euler, unit_vector

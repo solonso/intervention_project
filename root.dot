@@ -3,11 +3,7 @@ ordering=out;
 graph [fontname="times-roman"];
 node [fontname="times-roman"];
 edge [fontname="times-roman"];
-Root [fillcolor=orange, fontcolor=black, fontsize=9, label="Ⓜ Root", shape=box, style=filled];
-DetectArucoPose [fillcolor=gray, fontcolor=black, fontsize=9, label=DetectArucoPose, shape=ellipse, style=filled];
-Root -> DetectArucoPose;
-PickBehavior [fillcolor=gray, fontcolor=black, fontsize=9, label=PickBehavior, shape=ellipse, style=filled];
-Root -> PickBehavior;
-PlaceBehavior [fillcolor=gray, fontcolor=black, fontsize=9, label=PlaceBehavior, shape=ellipse, style=filled];
-Root -> PlaceBehavior;
+Root [label="Ⓜ Root", shape=box, style=filled, fillcolor=orange, fontsize=9, fontcolor=black];
+ArucoDetector [label=ArucoDetector, shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
+Root -> ArucoDetector;
 }
