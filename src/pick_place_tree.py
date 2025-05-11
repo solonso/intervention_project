@@ -36,6 +36,21 @@ class RetryUntilSuccess(py_trees.decorators.Decorator):
             # If running, continue running without stopping/resetting
             return py_trees.common.Status.RUNNING
 
+
+class GoalIsSet(py_trees.decorators.Decorator):
+    def __init__(self, child, name="GoalIsSet"):
+        super().__init__(name=name, child=child)
+        self.blackboard = py_trees.blackboard.Client(name="GoalCheck")
+        self.blackboard.register_key(key="goal", access=py_trees.common.Access.READ)
+
+    def update(self):
+        goal = self.blackboard.goal
+        if isinstance(goal, (list, np.ndarray)) and len(goal) == 3:
+            return self.decorated.status  # Return child’s status safely
+        else:
+            self.logger.warning(f"[GoalIsSet] No valid goal found on blackboard: {goal}")
+            return py_trees.common.Status.FAILURE
+
 if __name__ == "__main__":
 
     py_trees.logging.level = py_trees.logging.Level.DEBUG
@@ -83,7 +98,12 @@ if __name__ == "__main__":
                     policy=py_trees.common.ParallelPolicy.SuccessOnOne(),  # or SuccessOnAll()
                     children=[explore]
                     )
-    root.add_children([aruco])#[retry_home,parallel_detect]) #
+    MoveBaseSeq = py_trees.composites.Sequence("MoveBaseSeq", memory=True)
+   
+    goal_check = GoalIsSet(child=moveBase, name="Goal Check")
+    retry_moveBase = RetryUntilSuccess(child=goal_check)
+    MoveBaseSeq.add_children
+    root.add_children([aruco,retry_moveBase])#[retry_home,parallel_detect]) #
     # root.add_children([explore,plan,follow])
 
     # Create and setup the behavior tree.

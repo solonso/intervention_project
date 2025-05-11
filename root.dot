@@ -6,4 +6,10 @@ edge [fontname="times-roman"];
 Root [label="Ⓜ Root", shape=box, style=filled, fillcolor=orange, fontsize=9, fontcolor=black];
 ArucoDetector [label=ArucoDetector, shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
 Root -> ArucoDetector;
+RetryUntilSuccess [label=RetryUntilSuccess, shape=ellipse, style=filled, fillcolor=ghostwhite, fontsize=9, fontcolor=black];
+Root -> RetryUntilSuccess;
+"Goal Check" [label="Goal Check", shape=ellipse, style=filled, fillcolor=ghostwhite, fontsize=9, fontcolor=black];
+RetryUntilSuccess -> "Goal Check";
+MoveBase [label=MoveBase, shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
+"Goal Check" -> MoveBase;
 }
