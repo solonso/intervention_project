@@ -51,6 +51,7 @@ class MoveBase(py_trees.behaviour.Behaviour):
         self.logger.info("MoveBase: TaskPriority initialized.")
 
     def update(self):
+        print("[MoveBase] q shape:", self.tp.q.shape)
         if self.tp is None:
             self.logger.warning("MoveBase: TaskPriority not initialized due to missing goal")
             return py_trees.common.Status.FAILURE  # Or RUNNING if you expect goal to be set later

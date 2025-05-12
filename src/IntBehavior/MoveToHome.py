@@ -7,7 +7,7 @@ from subtasks import Position3D
 class MoveToHome(py_trees.behaviour.Behaviour):
     def __init__(self, name):
         super().__init__(name)
-        self.goals = [np.array([0.30, 0, -0.25])]  # ensure it's a list of arrays
+        self.goals = [np.array([0.30, 0, -0.20])]  # ensure it's a list of arrays
         self.tolerance = 0.01
         self.current_idx = 0
         self.robot = MobileManipulator()

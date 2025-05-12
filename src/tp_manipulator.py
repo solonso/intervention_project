@@ -290,6 +290,13 @@ class TaskPriority:
         dt = (now - self.last_time).to_sec()
         self.last_time = now
 
+        flat_q = self.q.flatten()
+
+        if flat_q.shape[0] != 4:
+            rospy.logwarn(f"[TaskPriority] Cleaning q: expected 4, got {flat_q.shape[0]}")
+            self.q = flat_q[:4].reshape(4, 1)
+
+
         self.robot.update_joints(self.q,self.state)
         dq = self.solve_task_priority(self.tasks)
 

@@ -103,7 +103,7 @@ if __name__ == "__main__":
     goal_check = GoalIsSet(child=moveBase, name="Goal Check")
     retry_moveBase = RetryUntilSuccess(child=goal_check)
     MoveBaseSeq.add_children
-    root.add_children([aruco,retry_moveBase])#[retry_home,parallel_detect]) #
+    root.add_children([retry_home, aruco, retry_moveBase])#[retry_home,parallel_detect]) #
     # root.add_children([explore,plan,follow])
 
     # Create and setup the behavior tree.
