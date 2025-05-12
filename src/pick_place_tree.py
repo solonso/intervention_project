@@ -68,7 +68,8 @@ if __name__ == "__main__":
     # init_map = Explore("Scan")
     # scan = Explore("Scan")
     home = MoveToHome("Home")
-    moveArm = MoveArm("MoveArm")
+    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.03)
+
     moveBase = MoveBase("MoveBase")
     explore = Explore("Explore")
     aruco = ArucoDetector("ArucoDetector")
@@ -103,7 +104,7 @@ if __name__ == "__main__":
     goal_check = GoalIsSet(child=moveBase, name="Goal Check")
     retry_moveBase = RetryUntilSuccess(child=goal_check)
     MoveBaseSeq.add_children
-    root.add_children([retry_home, aruco, retry_moveBase])#[retry_home,parallel_detect]) #
+    root.add_children([retry_home, aruco, retry_moveBase, retry_moveArm])#[retry_home,parallel_detect]) #
     # root.add_children([explore,plan,follow])
 
     # Create and setup the behavior tree.

@@ -16,4 +16,8 @@ Root -> "RetryUntilSuccess*";
 "RetryUntilSuccess*" -> "Goal Check";
 MoveBase [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveBase, shape=ellipse, style=filled];
 "Goal Check" -> MoveBase;
+"RetryUntilSuccess**" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess**", shape=ellipse, style=filled];
+Root -> "RetryUntilSuccess**";
+MoveArm [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveArm, shape=ellipse, style=filled];
+"RetryUntilSuccess**" -> MoveArm;
 }

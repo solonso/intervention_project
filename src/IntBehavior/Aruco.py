@@ -92,6 +92,7 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
 
                         T_wm = T_wc @ T_cm
                         pos = T_wm[:3, 3]
+                        pos[2] -= 0.09  # Add 0.5 meters along z-axis
                         quat = tft.quaternion_from_matrix(T_wm)
 
                         rospy.loginfo(f"ID {ids[i][0]}: World Position = x:{pos[0]:.3f}, y:{pos[1]:.3f}, z:{pos[2]:.3f}")

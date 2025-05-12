@@ -14,22 +14,6 @@ class MoveBase(py_trees.behaviour.Behaviour):
         self.blackboard = py_trees.blackboard.Client(name="blackboard")
         self.blackboard.register_key(key="goal", access=py_trees.common.Access.READ)
 
-    def setup(self):
-        try:
-            goal = np.array(self.blackboard.goal)
-            if goal.size != 3:
-                self.logger.warning(f"MoveBase: Invalid goal shape or empty goal: {goal}")
-                return True
-            goal = goal.reshape(3, 1)
-        except (AttributeError, ValueError, TypeError) as e:
-            self.logger.warning(f"MoveBase: Goal not properly set on blackboard: {e}")
-            return True
-
-        self.tasks = [Position3D("EE Position", goal, self.robot, link=6)]
-        self.tp = TaskPriority(robot=self.robot, goals=[goal], tasks=self.tasks,
-                            tolerance=self.tolerance, use_timer=False,
-                            weight=[100, 100, 1000, 1000, 1000, 1000])
-        return True
     def initialise(self):
         if self.tp is not None:
             return  # already initialized
@@ -50,11 +34,14 @@ class MoveBase(py_trees.behaviour.Behaviour):
                             weight=[100, 100, 1000, 1000, 1000, 1000])
         self.logger.info("MoveBase: TaskPriority initialized.")
 
+
+
     def update(self):
-        print("[MoveBase] q shape:", self.tp.q.shape)
         if self.tp is None:
-            self.logger.warning("MoveBase: TaskPriority not initialized due to missing goal")
-            return py_trees.common.Status.FAILURE  # Or RUNNING if you expect goal to be set later
+            self.logger.warn("[MoveBase] TP not initialized. Calling initialise()")
+            self.initialise()
+            if self.tp is None:
+                return py_trees.common.Status.FAILURE
 
         dq, err_norm = self.tp.run_control_step()
         self.tp.send_velocity(dq)
@@ -62,3 +49,4 @@ class MoveBase(py_trees.behaviour.Behaviour):
             return py_trees.common.Status.SUCCESS
         else:
             return py_trees.common.Status.RUNNING
+

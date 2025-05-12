@@ -22,7 +22,8 @@ class TaskPriority:
     def __init__(self,robot, goals,tasks,tolerance,weight,use_timer=True):
         self.state= np.zeros(3).reshape(3,1)
         self.robot = robot
-        self.q = np.zeros(self.robot.getDOF())
+        # self.q = np.zeros(self.robot.getDOF())
+        self.q = None
         self.wheel_radius = 0.035
         self.wheel_base = 0.23
         self.goals = None
@@ -120,6 +121,7 @@ class TaskPriority:
     #     rospy.loginfo(f"Saved error norm log to {save_path}")
         
     def joint_state_callback(self, data):
+        rospy.loginfo_throttle(1.0, f"[TP] Joint state received: {data.position}")
         if data.name == self.joint_names:
             q = np.array(data.position).reshape(4, 1)
             self.q = q
@@ -289,6 +291,11 @@ class TaskPriority:
         now = rospy.Time.now()
         dt = (now - self.last_time).to_sec()
         self.last_time = now
+
+        if self.q is None:
+            rospy.logwarn("Waiting for joint state...")
+            return np.zeros((self.robot.getDOF(), 1)), np.inf
+
 
         flat_q = self.q.flatten()
 
