@@ -46,6 +46,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
                                weight=[100000, 100000, 1, 1, 1, 1])
         self.logger.info("[MoveArm] TaskPriority initialized for approach.")
 
+    
     def update(self):
         if self.tp is None:
             self.initialise()
@@ -82,59 +83,53 @@ class MoveArm(py_trees.behaviour.Behaviour):
                 return py_trees.common.Status.RUNNING
 
             elif self.phase == "lift":
+                # Clear both goals from blackboard
+                self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.WRITE)
+                self.blackboard.register_key("goal", access=py_trees.common.Access.WRITE)
+                self.blackboard.aruco_goal = []
+                self.blackboard.goal = []
+                rospy.loginfo("[MoveArm] Cleared aruco_goal and goal after lift.")
                 return py_trees.common.Status.SUCCESS
 
         return py_trees.common.Status.RUNNING
 
 
+    # def update(self):
+    #     if self.tp is None:
+    #         self.initialise()
+    #         if self.tp is None:
+    #             return py_trees.common.Status.FAILURE
 
+    #     dq, err_norm = self.tp.run_control_step()
+    #     self.tp.send_velocity(dq)
 
-# import numpy as np
-# import py_trees
-# from tp_manipulator import TaskPriority
-# from mobilemanipulator import MobileManipulator
-# from subtasks import Position3D
+    #     if err_norm < self.tolerance:
+    #         if self.phase == "approach":
+    #             # Engage suction
+    #             try:
+    #                 rospy.wait_for_service('/turtlebot/swiftpro/vacuum_gripper/set_pump', timeout=2)
+    #                 pump = rospy.ServiceProxy('/turtlebot/swiftpro/vacuum_gripper/set_pump', SetBool)
+    #                 result = pump(self.suction_on)
+    #                 if result.success:
+    #                     rospy.loginfo("[MoveArm] Suction ON")
+    #                 else:
+    #                     rospy.logwarn("[MoveArm] Suction activation failed")
+    #             except (rospy.ServiceException, rospy.ROSException) as e:
+    #                 rospy.logerr(f"[MoveArm] Suction call failed: {e}")
+    #                 return py_trees.common.Status.FAILURE
 
-# class MoveArm(py_trees.behaviour.Behaviour):
-#     def __init__(self, name):
-#         super().__init__(name) 
-#         self.tolerance = 0.01
-#         self.robot = MobileManipulator()
-#         self.tp = None
-#         self.blackboard = py_trees.blackboard.Client(name="blackboard")
-#         self.blackboard.register_key(key="goal", access=py_trees.common.Access.READ)
+    #             # Transition to lift
+    #             lift_goal = self.goal.copy()
+    #             lift_goal[2, 0] += self.z_offset + self.z_lift
+    #             self.tasks = [Position3D("Lift", lift_goal, self.robot, link=6)]
+    #             self.tp = TaskPriority(robot=self.robot, goals=[lift_goal], tasks=self.tasks,
+    #                                    tolerance=self.tolerance, use_timer=False,
+    #                                    weight=[100000, 100000, 1, 1, 1, 1])
+    #             self.phase = "lift"
+    #             rospy.loginfo("[MoveArm] Switching to lift phase.")
+    #             return py_trees.common.Status.RUNNING
 
-#     def initialise(self):
-#         if self.tp is not None:
-#             return  # Already initialized
+    #         elif self.phase == "lift":
+    #             return py_trees.common.Status.SUCCESS
 
-#         try:
-#             goal = np.array(self.blackboard.goal)
-#             if goal.size != 3:
-#                 self.logger.warning(f"MoveArm: Invalid goal shape or empty goal: {goal}")
-#                 return
-#             goal = goal.reshape(3, 1)
-#         except (AttributeError, ValueError, TypeError) as e:
-#             self.logger.warning(f"MoveArm: Goal not properly set on blackboard: {e}")
-#             return
-
-#         self.tasks = [Position3D("EE Position", goal, self.robot, link=6)]
-#         self.tp = TaskPriority(robot=self.robot, goals=[goal], tasks=self.tasks,
-#                                tolerance=self.tolerance, use_timer=False,
-#                                weight=[100000, 100000, 1, 1, 1, 1])
-#         self.logger.info("MoveArm: TaskPriority initialized.")
-
-#     def update(self):
-#         if self.tp is None:
-#             self.initialise()
-#             if self.tp is None:
-#                 self.logger.warning("MoveArm: Failed to initialize TaskPriority.")
-#                 return py_trees.common.Status.FAILURE
-
-#         dq, err_norm = self.tp.run_control_step()
-#         self.tp.send_velocity(dq)
-
-#         if err_norm < self.tolerance: 
-#             return py_trees.common.Status.SUCCESS
-#         else:
-#             return py_trees.common.Status.RUNNING
+    #     return py_trees.common.Status.RUNNING

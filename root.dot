@@ -10,14 +10,16 @@ Home [fillcolor=gray, fontcolor=black, fontsize=9, label=Home, shape=ellipse, st
 RetryUntilSuccess -> Home;
 ArucoDetector [fillcolor=gray, fontcolor=black, fontsize=9, label=ArucoDetector, shape=ellipse, style=filled];
 Root -> ArucoDetector;
+RetryMoveBase1 [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=RetryMoveBase1, shape=ellipse, style=filled];
+Root -> RetryMoveBase1;
+MoveBase [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveBase, shape=ellipse, style=filled];
+RetryMoveBase1 -> MoveBase;
 "RetryUntilSuccess*" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess*", shape=ellipse, style=filled];
 Root -> "RetryUntilSuccess*";
-"Goal Check" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="Goal Check", shape=ellipse, style=filled];
-"RetryUntilSuccess*" -> "Goal Check";
-MoveBase [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveBase, shape=ellipse, style=filled];
-"Goal Check" -> MoveBase;
-"RetryUntilSuccess**" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess**", shape=ellipse, style=filled];
-Root -> "RetryUntilSuccess**";
 MoveArm [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveArm, shape=ellipse, style=filled];
-"RetryUntilSuccess**" -> MoveArm;
+"RetryUntilSuccess*" -> MoveArm;
+RetryMoveBase2 [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=RetryMoveBase2, shape=ellipse, style=filled];
+Root -> RetryMoveBase2;
+"MoveBase*" [fillcolor=gray, fontcolor=black, fontsize=9, label="MoveBase*", shape=ellipse, style=filled];
+RetryMoveBase2 -> "MoveBase*";
 }
