@@ -16,6 +16,8 @@ from IntBehavior.MoveArm import MoveArm
 from IntBehavior.MoveBase import MoveBase
 from IntBehavior.Explore import Explore 
 from IntBehavior.Aruco import ArucoDetector 
+from IntBehavior.MoveToBack import MoveToBack
+
 # from pick_up_objects_task.srv import CheckPath, CheckPathResponse
 # from mybehaviors.svc_service_node import CheckPathService
 
@@ -115,7 +117,7 @@ if __name__ == "__main__":
     # init_map = Explore("Scan")
     # scan = Explore("Scan")
     home = MoveToHome("Home")
-    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.05)
+    # moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.05)
 
     moveBase = MoveBase("MoveBase")
     explore = Explore("Explore")
@@ -140,15 +142,32 @@ if __name__ == "__main__":
     root = py_trees.composites.Sequence("Root", memory=True)
     retry_home= RetryUntilSuccess(child=home)
 
+    moveToBack1 = MoveToBack("MoveToBack1", pos=-0.30)
+    moveToBack2 = MoveToBack("MoveToBack2", pos=0.30)
+    retry_moveBack1 = RetryUntilSuccess(child=moveToBack1)
+    retry_moveBack2 = RetryUntilSuccess(child=moveToBack2)
+
+
     # save_start = SaveStartPosition("SaveStartPos")
     # retry_save_start = RetryUntilSuccess(child=save_start)
+
+    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.20)
+    dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.02, z_lift=-0.05)
     
 
     retry_moveArm= RetryUntilSuccess(child=moveArm)
-    retry_moveBase= RetryUntilSuccess(child=moveBase)
+    retry_dropArm= RetryUntilSuccess(child=dropArm)
+    # retry_moveBase= RetryUntilSuccess(child=moveBase)
 
-    retry_moveBase_1 = RetryUntilSuccess(child=moveBase, name="RetryMoveBase1")
-    retry_moveBase_2 = RetryUntilSuccess(child=moveBase, name="RetryMoveBase2")
+    # retry_moveBase_1 = RetryUntilSuccess(child=moveBase, name="RetryMoveBase1")
+    # retry_moveBase_2 = RetryUntilSuccess(child=moveBase, name="RetryMoveBase2")
+
+    moveBase1 = MoveBase("MoveBase1")
+    moveBase2 = MoveBase("MoveBase2")
+
+    retry_moveBase_1 = RetryUntilSuccess(child=moveBase1, name="RetryMoveBase1")
+    retry_moveBase_2 = RetryUntilSuccess(child=moveBase2, name="RetryMoveBase2")
+
 
 
     parallel_detect = py_trees.composites.Parallel(
@@ -163,13 +182,26 @@ if __name__ == "__main__":
     MoveBaseSeq.add_children
     # root.add_children([retry_home, aruco, retry_moveBase, retry_moveArm])#[retry_home,parallel_detect]) #
 
+    # root.add_children([
+    #     retry_home,
+    #     # retry_save_start,
+    #     aruco,
+    #     retry_moveBase_1,
+    #     retry_moveArm,
+    #     retry_moveBase_2  # safe now
+    # ])
+
     root.add_children([
         retry_home,
         # retry_save_start,
         aruco,
         retry_moveBase_1,
         retry_moveArm,
-        retry_moveBase_2  # safe now
+        # retry_moveBack,
+        retry_moveBack1,
+        retry_moveBase_2,
+        retry_moveBack2,
+        # retry_dropArm
     ])
 
 
@@ -203,7 +235,8 @@ if __name__ == "__main__":
 # import py_trees
 # import time
 # import py_trees.blackboard as bb
-# # from PlanBehavior.Explore import Explore
+# # from PlanBehav
+# ior.Explore import Explore
 # # from PlanBehavior.FindNBV import FindNBV
 # # from PlanBehavior.PlanPath import PlanPath
 # # from PlanBehavior.FollowPath import FollowPath

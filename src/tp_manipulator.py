@@ -361,7 +361,10 @@ def main():
         Position3D("EE Position", goals[0].reshape(3, 1), robot, link=6),  # Ensure robot gets assigned later
             ]
 
-    TaskPriority(robot=robot, goals=goals, tasks=tasks, tolerance=0.01)
+    # TaskPriority(robot=robot, goals=goals, tasks=tasks, tolerance=0.01)
+
+    #test
+    TaskPriority(robot=robot, goals=goals, tasks=tasks, tolerance=0.01, weight=[100000000.0, 100000000.0, 1.0, 1.0, 1.0, 1.0], use_timer=True)
  
     rospy.spin()
     # rospy.Timer(rospy.Duration(0.05), controller.control_loop) 
