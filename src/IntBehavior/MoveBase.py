@@ -3,6 +3,7 @@ import py_trees
 from tp_manipulator import TaskPriority
 from mobilemanipulator import MobileManipulator
 from subtasks import *
+import rospy
 
 class MoveBase(py_trees.behaviour.Behaviour):
     def __init__(self, name="MoveBase"):
@@ -27,6 +28,17 @@ class MoveBase(py_trees.behaviour.Behaviour):
                 val = np.array(getattr(self.blackboard, key))
                 if val.size == 3:
                     self.goal = val.reshape(3, 1)
+                    # Save drop goal to blackboard
+                    if self.name == "MoveBase2":
+                        try:
+                            from py_trees.blackboard import Client
+                            drop_bb = Client(name="DropGoalWriter")
+                            drop_bb.register_key("drop_goal", access=py_trees.common.Access.WRITE)
+                            drop_bb.drop_goal = val.tolist()
+                            rospy.loginfo(f"[MoveBase2] Saved drop_goal: {drop_bb.drop_goal}")
+                        except Exception as e:
+                            rospy.logwarn(f"[MoveBase2] Could not save drop_goal: {e}")
+
                     self.logger.info(f"[MoveBase] Using {key}: {val}")
                     break
             except Exception as e:
@@ -37,6 +49,8 @@ class MoveBase(py_trees.behaviour.Behaviour):
             return
 
         self.tasks = [
+            # JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
+            # JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
             JointLimits(
                 "Joint 1 limit",
                 np.array([[0.0]]),

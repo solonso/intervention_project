@@ -349,10 +349,10 @@ class TaskPriority:
 
 def main():
     rospy.init_node('task_priority_node', anonymous=True)
-    goals = [ 
-                np.array([0.30, -0.1, -0.1]),
-                np.array([0.20, -0.1, -0.2]),
-                np.array([0.35, -0.1, -0.15])
+    goals = [ np.array([0.30, 0, -0.20])
+                # np.array([0.30, -0.1, -0.1]),
+                # np.array([0.20, -0.1, -0.2]),
+                # np.array([0.35, -0.1, -0.15])
         ]
     
     robot = MobileManipulator()

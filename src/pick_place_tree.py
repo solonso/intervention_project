@@ -38,6 +38,20 @@ class RetryUntilSuccess(py_trees.decorators.Decorator):
             # If running, continue running without stopping/resetting
             return py_trees.common.Status.RUNNING
 
+# dropArm gate keeper
+class WaitForDropGoal(py_trees.decorators.Decorator):
+    def __init__(self, child, name="WaitForDropGoal"):
+        super().__init__(name=name, child=child)
+        self.blackboard = py_trees.blackboard.Client(name="DropGoalChecker")
+        self.blackboard.register_key(key="drop_goal", access=py_trees.common.Access.READ)
+
+    def update(self):
+        goal = self.blackboard.drop_goal
+        if isinstance(goal, (list, np.ndarray)) and len(goal) == 3:
+            return self.decorated.status
+        else:
+            self.logger.warning(f"[WaitForDropGoal] drop_goal not ready: {goal}")
+            return py_trees.common.Status.FAILURE
 
 class GoalIsSet(py_trees.decorators.Decorator):
     def __init__(self, child, name="GoalIsSet"):
@@ -77,6 +91,8 @@ class SaveStartPosition(py_trees.behaviour.Behaviour):
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name="StartPosSaver")
         self.blackboard.register_key("start_pos", access=py_trees.common.Access.WRITE)
+        
+
 
         # FIX: Use persistent listener
         import tf
@@ -109,6 +125,7 @@ if __name__ == "__main__":
     ##############
     blackboard.register_key("aruco_goal", access=py_trees.common.Access.WRITE)
     blackboard.register_key("start_pos", access=py_trees.common.Access.WRITE)
+    blackboard.register_key("drop_goal", access=py_trees.common.Access.WRITE)
     blackboard.set("aruco_goal", [])
     blackboard.set("start_pos", [])
 
@@ -116,7 +133,8 @@ if __name__ == "__main__":
     # Create pick behaviors.
     # init_map = Explore("Scan")
     # scan = Explore("Scan")
-    home = MoveToHome("Home")
+    home = MoveToHome("Home", goals = [np.array([0.3272562135696976, -0.002613269784558674, -0.282578729362354])])
+    home_arm = MoveToHome("HomeArm", [np.array([0.2267455111029498, 0.015836483246103858, -0.2822840067648479])])
     # moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.05)
 
     moveBase = MoveBase("MoveBase")
@@ -141,22 +159,29 @@ if __name__ == "__main__":
 
     root = py_trees.composites.Sequence("Root", memory=True)
     retry_home= RetryUntilSuccess(child=home)
+    retry_home_arm= RetryUntilSuccess(child=home_arm)
 
-    moveToBack1 = MoveToBack("MoveToBack1", pos=-0.30)
-    moveToBack2 = MoveToBack("MoveToBack2", pos=0.30)
+    moveToBack1 = MoveToBack("MoveToBack1", pos=-0.3272562135696976)
+    moveToBack2 = MoveToBack("MoveToBack2", pos=[0.3272562135696976+0.3272562135696976, -0.002613269784558674, -0.282578729362354])
+    # moveToBack2 = MoveToBack("MoveToBack2", pos=0.3272562135696976+0.3272562135696976+0.3272562135696976)
     retry_moveBack1 = RetryUntilSuccess(child=moveToBack1)
     retry_moveBack2 = RetryUntilSuccess(child=moveToBack2)
+
+    
 
 
     # save_start = SaveStartPosition("SaveStartPos")
     # retry_save_start = RetryUntilSuccess(child=save_start)
 
-    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.20)
-    dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.02, z_lift=-0.05)
+    # moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.20) # -0.1674864875238509
+    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.1374864875238509, z_lift=-0.20)
+    # dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.02, z_lift=-0.05)
+    dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.13, z_lift=-0.20, goal_key="drop_goal")
+
     
 
     retry_moveArm= RetryUntilSuccess(child=moveArm)
-    retry_dropArm= RetryUntilSuccess(child=dropArm)
+    retry_dropArm = RetryUntilSuccess(WaitForDropGoal(dropArm))
     # retry_moveBase= RetryUntilSuccess(child=moveBase)
 
     # retry_moveBase_1 = RetryUntilSuccess(child=moveBase, name="RetryMoveBase1")
@@ -164,6 +189,7 @@ if __name__ == "__main__":
 
     moveBase1 = MoveBase("MoveBase1")
     moveBase2 = MoveBase("MoveBase2")
+
 
     retry_moveBase_1 = RetryUntilSuccess(child=moveBase1, name="RetryMoveBase1")
     retry_moveBase_2 = RetryUntilSuccess(child=moveBase2, name="RetryMoveBase2")
@@ -194,14 +220,18 @@ if __name__ == "__main__":
     root.add_children([
         retry_home,
         # retry_save_start,
+        
         aruco,
         retry_moveBase_1,
         retry_moveArm,
+
         # retry_moveBack,
+
         retry_moveBack1,
         retry_moveBase_2,
-        retry_moveBack2,
-        # retry_dropArm
+        # retry_moveBack2,
+        retry_dropArm,
+        retry_home_arm
     ])
 
 

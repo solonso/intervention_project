@@ -6,7 +6,7 @@ from mobilemanipulator import MobileManipulator
 from subtasks import *
 
 class MoveToBack(py_trees.behaviour.Behaviour):
-    def __init__(self, name="MoveToBack", pos=-30):
+    def __init__(self, name="MoveToBack", pos=None):
         super().__init__(name)
         self.tolerance = 0.01
         self.current_idx = 0
@@ -32,21 +32,46 @@ class MoveToBack(py_trees.behaviour.Behaviour):
             rospy.logwarn(f"[MoveToBack] lifted_pos invalid: {lifted}")
             return False
 
-        # Construct goal preserving y, z; changing only x
-        back_pos = lifted.copy()
-        back_pos[0] = self.pos  # push back in x only
+        # Choose goal
+        if isinstance(self.pos, (list, tuple, np.ndarray)) and len(self.pos) == 3:
+            back_pos = np.array(self.pos)
+            rospy.loginfo("[MoveToBack] Using explicit goal position")
+        elif isinstance(self.pos, (float, int)):
+            back_pos = lifted.copy()
+            back_pos[0] = self.pos
+            rospy.loginfo("[MoveToBack] Using lifted position with x override")
+        else:
+            rospy.logwarn("[MoveToBack] Invalid 'pos' format")
+            return False
+
         self.goals = [back_pos]
         goal = back_pos.reshape(3, 1)
 
+        # if not self.blackboard.exists("lifted_pos"):
+        #     rospy.logwarn("[MoveToBack] lifted_pos missing on blackboard")
+        #     return False
+
+        # lifted = np.array(self.blackboard.lifted_pos)
+        # if lifted.size != 3:
+        #     rospy.logwarn(f"[MoveToBack] lifted_pos invalid: {lifted}")
+        #     return False
+
+        # # Construct goal preserving y, z; changing only x
+        # back_pos = lifted.copy()
+        # back_pos[0] = self.pos  # push back in x only
+        # self.goals = [back_pos]
+        # goal = back_pos.reshape(3, 1)
+
         self.tasks = [
+            JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
+            JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
             JointLimits("J1", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 1),
             JointLimits("J2", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 2),
             JointLimits("J3", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 3),
             JointLimits("J4", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 4),
             JointLimits("J5", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 5),
             JointLimits("J6", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 6),
-            JointPosition("Back1", np.array([0.0]), self.robot, joint=1),
-            JointPosition("Back1", np.array([0.0]), self.robot, joint=2),
+            
             Position3D("BackEE", goal, self.robot, link=6)
         ]
 
@@ -175,7 +200,8 @@ class MoveToBack(py_trees.behaviour.Behaviour):
 #         self.current_idx = 0
 #         self.goals = []
 
-#         self.blackboard = py_trees.blackboard.Client(name="MoveToBackBB")
+#         self.blackboard = py_trees.blackboard.Client(name="MoveToBackBB")JointPosition("Back1", np.array([0.0]), self.robot, joint=1),
+            # JointPosition("Back1", np.array([0.0]), self.robot, joint=2),
 #         self.blackboard.register_key("lifted_pos", access=py_trees.common.Access.READ)
 #         self.blackboard.register_key("goal", access=py_trees.common.Access.WRITE)
 #         self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.WRITE)

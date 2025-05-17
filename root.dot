@@ -28,6 +28,12 @@ MoveBase2 [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveBase2, shape=e
 RetryMoveBase2 -> MoveBase2;
 "RetryUntilSuccess***" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess***", shape=ellipse, style=filled];
 Root -> "RetryUntilSuccess***";
-MoveToBack2 [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveToBack2, shape=ellipse, style=filled];
-"RetryUntilSuccess***" -> MoveToBack2;
+WaitForDropGoal [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=WaitForDropGoal, shape=ellipse, style=filled];
+"RetryUntilSuccess***" -> WaitForDropGoal;
+DropArm [fillcolor=gray, fontcolor=black, fontsize=9, label=DropArm, shape=ellipse, style=filled];
+WaitForDropGoal -> DropArm;
+"RetryUntilSuccess****" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess****", shape=ellipse, style=filled];
+Root -> "RetryUntilSuccess****";
+HomeArm [fillcolor=gray, fontcolor=black, fontsize=9, label=HomeArm, shape=ellipse, style=filled];
+"RetryUntilSuccess****" -> HomeArm;
 }

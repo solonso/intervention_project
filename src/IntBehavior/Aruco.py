@@ -40,7 +40,11 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
         ], dtype=np.float32)
 
         # Blackboard for goal
-        self.blackboard = py_trees.blackboard.Client(name="ArucoBlackboard")
+        # self.blackboard = py_trees.blackboard.Client(name="ArucoBlackboard")
+        self.blackboard = py_trees.blackboard.Client(name="ArucoBlackboard", namespace=None)
+        self.blackboard.register_key("start_pos", access=py_trees.common.Access.READ)
+
+
         self.blackboard.register_key(key="goal", access=py_trees.common.Access.WRITE)
 
     def image_callback(self, msg):
@@ -92,7 +96,16 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
 
                         T_wm = T_wc @ T_cm
                         pos = T_wm[:3, 3]
-                        pos[2] -= 0.09  # Add 0.5 meters along z-axis
+                        # pos[2] -= 0.09  # Add 0.5 meters along z-axis
+                        if hasattr(self.blackboard, "start_pos") and len(self.blackboard.start_pos) == 3:
+                            pos[2] = self.blackboard.start_pos[2]
+                            rospy.loginfo(f"[ArucoDetector] Adjusted Z to match start_pos: {pos[2]}")
+                        else:
+                            rospy.logwarn(f"[ArucoDetector] No start_pos found. Using default Z: {pos[2]}")
+
+                        
+                        #
+                        print(f"Current Aruco position: {pos[0]}, {pos[1]}, {pos[2]}")
                         quat = tft.quaternion_from_matrix(T_wm)
 
                         rospy.loginfo(f"ID {ids[i][0]}: World Position = x:{pos[0]:.3f}, y:{pos[1]:.3f}, z:{pos[2]:.3f}")

@@ -6,6 +6,7 @@ from nav_msgs.msg import Odometry
 from sensor_msgs.msg import JointState
 from tf.broadcaster import TransformBroadcaster
 from tf.transformations import euler_from_quaternion, quaternion_from_euler
+from std_msgs.msg import Float64
 
 
 class DifferentialDrive:
@@ -31,7 +32,8 @@ class DifferentialDrive:
         # pose of the robot
         self.x = 0.0
         self.y = 0.0
-        self.th = 0.0
+        self.theta = 0.0
+
 
         self.P = np.diag([0.1, 0.001, 0.01])
         
@@ -50,22 +52,28 @@ class DifferentialDrive:
         # joint state subscriber
         self.js_sub = rospy.Subscriber("joint_states", JointState, self.joint_state_callback)
 
+        rospy.Subscriber('/imu_yaw', Float64, self.fused_yaw_cb)
+
         # odom publisher
         self.odom_pub = rospy.Publisher("odom", Odometry, queue_size=20)
         self.tf_br = TransformBroadcaster()
+
+    def fused_yaw_cb(self, msg):
+        self.theta = msg.data
 
     def f(self, dt, wheel_velocities):
 
         lin_vel = wheel_velocities * self.wheel_radius
 
         v = (lin_vel[0] + lin_vel[1]) / 2.0
-        w = (lin_vel[0] - lin_vel[1]) / self.wheel_base_distance
+        # w = (lin_vel[0] - lin_vel[1]) / self.wheel_base_distance
         
-        x_k = self.x + np.cos(self.th) * v * dt
-        y_k = self.y + np.sin(self.th) * v * dt
-        th_k = self.th + w * dt
+        x_k = self.x + np.cos(self.theta) * v * dt
+        y_k = self.y + np.sin(self.theta) * v * dt
 
-        return np.array([x_k, y_k, th_k])
+        # th_k = self.theta + w * dt
+
+        return np.array([x_k, y_k, self.theta])
     
     def Jfx(self, dt, wheel_velocities):
 
@@ -73,16 +81,16 @@ class DifferentialDrive:
 
         v = (lin_vel[0] + lin_vel[1]) / 2.0
 
-        J = np.array([[1, 0, -v * np.sin(self.th) * dt],
-                      [0, 1, v * np.cos(self.th) * dt],
+        J = np.array([[1, 0, -v * np.sin(self.theta) * dt],
+                      [0, 1, v * np.cos(self.theta) * dt],
                       [0, 0, 1]])
         
         return J
     
     def Jfw(self, dt):
             
-        J = np.array([[np.cos(self.th) * dt / 2.0, np.cos(self.th) * dt / 2.0],
-                        [np.sin(self.th) * dt / 2.0, np.sin(self.th) * dt / 2.0],
+        J = np.array([[np.cos(self.theta) * dt / 2.0, np.cos(self.theta) * dt / 2.0],
+                        [np.sin(self.theta) * dt / 2.0, np.sin(self.theta) * dt / 2.0],
                         [dt / self.wheel_base_distance, -dt / self.wheel_base_distance]])
         
         return J
@@ -108,7 +116,7 @@ class DifferentialDrive:
 
                 # integrate position
                 wheel_velocities = np.array([self.left_wheel_velocity, self.right_wheel_velocity])
-                [self.x, self.y, self.th] = self.f(dt, wheel_velocities)
+                [self.x, self.y, self.theta] = self.f(dt, wheel_velocities)
 
                 # propagate covariance
                 self.P = self.Jfx(dt, wheel_velocities) @ self.P @ self.Jfx(dt, wheel_velocities).T  + self.Jfw(dt) @ np.diag(self.wheel_vel_noise) @ self.Jfw(dt).T
@@ -133,7 +141,7 @@ class DifferentialDrive:
                 odom.pose.pose.position.y = self.y
                 odom.pose.pose.position.z = 0.0
 
-                q = quaternion_from_euler(0, 0, self.th)
+                q = quaternion_from_euler(0, 0, self.theta)
                 odom.pose.pose.orientation.x = q[0]
                 odom.pose.pose.orientation.y = q[1]
                 odom.pose.pose.orientation.z = q[2]

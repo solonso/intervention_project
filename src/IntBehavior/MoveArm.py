@@ -7,12 +7,13 @@ from mobilemanipulator import MobileManipulator
 from subtasks import *
 
 class MoveArm(py_trees.behaviour.Behaviour):
-    def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03):
+    def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03, goal_key="goal"):
         super().__init__(name)
         self.tolerance = 0.01
         self.z_offset = z_offset       # approach offset
         self.z_lift = z_lift           # lift offset after suction
         self.suction_on = suction_on
+        self.goal_key = goal_key
 
         self.robot = MobileManipulator()
         self.tp = None
@@ -21,14 +22,14 @@ class MoveArm(py_trees.behaviour.Behaviour):
         self.phase = "approach"
 
         self.blackboard = py_trees.blackboard.Client(name="blackboard")
-        self.blackboard.register_key(key="goal", access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=self.goal_key, access=py_trees.common.Access.READ)
 
     def initialise(self):
         self.tp = None
         self.phase = "approach"
 
         try:
-            goal = np.array(self.blackboard.goal)
+            goal = np.array(getattr(self.blackboard, self.goal_key))
             if goal.size != 3:
                 self.logger.warning(f"[MoveArm] Invalid goal: {goal}")
                 return
@@ -45,71 +46,6 @@ class MoveArm(py_trees.behaviour.Behaviour):
                                tolerance=self.tolerance, use_timer=False,
                                weight=[100000, 100000, 1, 1, 1, 1])
         self.logger.info("[MoveArm] TaskPriority initialized for approach.")
-
-    
-    # def update(self):
-    #     if self.tp is None:
-    #         self.initialise()
-    #         if self.tp is None:
-    #             return py_trees.common.Status.FAILURE
-
-    #     dq, err_norm = self.tp.run_control_step()
-    #     self.tp.send_velocity(dq)
-
-    #     if err_norm < self.tolerance:
-    #         if self.phase == "approach":
-    #             # Engage suction
-    #             try:
-    #                 rospy.wait_for_service('/turtlebot/swiftpro/vacuum_gripper/set_pump', timeout=2)
-    #                 pump = rospy.ServiceProxy('/turtlebot/swiftpro/vacuum_gripper/set_pump', SetBool)
-    #                 result = pump(self.suction_on)
-    #                 if result.success:
-    #                     rospy.loginfo("[MoveArm] Suction ON")
-    #                 else:
-    #                     rospy.logwarn("[MoveArm] Suction activation failed")
-    #             except (rospy.ServiceException, rospy.ROSException) as e:
-    #                 rospy.logerr(f"[MoveArm] Suction call failed: {e}")
-    #                 return py_trees.common.Status.FAILURE
-
-    #             # Transition to lift
-    #             lift_goal = self.goal.copy()
-    #             lift_goal[2, 0] += self.z_offset + self.z_lift
-    #             self.tasks = [Position3D("Lift", lift_goal, self.robot, link=6)]
-    #             self.tp = TaskPriority(robot=self.robot, goals=[lift_goal], tasks=self.tasks,
-    #                                 tolerance=self.tolerance, use_timer=False,
-    #                                 weight=[100000, 100000, 1, 1, 1, 1])
-    #             self.phase = "lift"
-    #             rospy.loginfo("[MoveArm] Switching to lift phase.")
-    #             return py_trees.common.Status.RUNNING
-
-    #         elif self.phase == "lift":
-    #             # Transition to back phase
-    #             back_goal = self.goal.copy()
-    #             back_goal[0, 0] = -0.30  # Move arm behind the robot
-    #             back_goal[2, 0] += self.z_offset + self.z_lift  # Keep Z elevated
-
-    #             self.tasks = [#Position3D("Back", back_goal, self.robot, link=6),
-    #                           JointPosition("Back1", np.array([0.0]), self.robot, joint=1),
-    #                           JointPosition("Back2", np.array([0.0]), self.robot, joint=2),
-    #                           JointPosition("Back3", np.array([0.0]), self.robot, joint=3),
-    #                           Position3D("Back", back_goal, self.robot, link=6)]
-    #             self.tp = TaskPriority(robot=self.robot, goals=[back_goal], tasks=self.tasks,
-    #                                 tolerance=self.tolerance, use_timer=False,
-    #                                 weight=[100000, 100000, 1, 1, 1, 1])
-    #             self.phase = "back"
-    #             rospy.loginfo("[MoveArm] Switching to back phase.")
-    #             return py_trees.common.Status.RUNNING
-
-    #         elif self.phase == "back":
-    #             # Clear blackboard goals
-    #             self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.WRITE)
-    #             self.blackboard.register_key("goal", access=py_trees.common.Access.WRITE)
-    #             self.blackboard.aruco_goal = []
-    #             self.blackboard.goal = []
-    #             rospy.loginfo("[MoveArm] Cleared aruco_goal and goal after moving to back.")
-    #             return py_trees.common.Status.SUCCESS
-
-    #     return py_trees.common.Status.RUNNING
 
 
     def update(self):
@@ -138,7 +74,9 @@ class MoveArm(py_trees.behaviour.Behaviour):
 
                 # Transition to lift
                 lift_goal = self.goal.copy()
-                lift_goal[2, 0] += self.z_offset + self.z_lift
+                # lift_goal[2, 0] += self.z_offset + self.z_lift
+                lift_goal[2, 0] -= self.z_offset
+                lift_goal[2, 0] -= self.z_lift
                 self.tasks = [Position3D("Lift", lift_goal, self.robot, link=6)]
                 self.tp = TaskPriority(robot=self.robot, goals=[lift_goal], tasks=self.tasks,
                                        tolerance=self.tolerance, use_timer=False,

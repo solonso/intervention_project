@@ -25,6 +25,9 @@
             <param name="joint_names" value="$(arg joint_names)"/>
         </node> -->
 
+        <!-- IMU node -->
+        <node name="imu_node" pkg="intervention_project" type="imu_node.py" output="screen" />
+
         <!-- Visualization Node -->
         <node name="visualization" pkg="intervention_project" type="visualize_node.py" output="screen">
             <param name="base_frame" value="$(arg base_frame)"/>
