@@ -227,11 +227,11 @@ if __name__ == "__main__":
 
         # retry_moveBack,
 
-        retry_moveBack1,
-        retry_moveBase_2,
-        # retry_moveBack2,
-        retry_dropArm,
-        retry_home_arm
+        # retry_moveBack1,
+        # retry_moveBase_2,
+        # # retry_moveBack2,
+        # retry_dropArm,
+        # retry_home_arm
     ])
 
 

@@ -7,7 +7,7 @@ from mobilemanipulator import MobileManipulator
 from subtasks import *
 
 class MoveArm(py_trees.behaviour.Behaviour):
-    def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03, goal_key="goal"):
+    def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03, goal_key="aruco_goal"):
         super().__init__(name)
         self.tolerance = 0.01
         self.z_offset = z_offset       # approach offset
