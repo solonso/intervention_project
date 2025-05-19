@@ -9,6 +9,7 @@ from geometry_msgs.msg import Pose, PoseArray, Point, Quaternion
 from cv_bridge import CvBridge
 import tf
 import tf.transformations as tft
+from geometry_msgs.msg import PoseStamped
 
 
 class ArucoDetector:
@@ -25,7 +26,7 @@ class ArucoDetector:
         self.tf_listener = tf.TransformListener()
 
         # Subscribers
-        rospy.Subscriber('/turtlebot/kobuki/realsense/color/image_color', Image, self.image_callback)
+        rospy.Subscriber('/turtlebot/kobuki/realsense/color/image_raw', Image, self.image_callback)
         rospy.Subscriber('/turtlebot/kobuki/realsense/color/camera_info', CameraInfo, self.camera_info_callback)
 
         # Publisher
@@ -46,6 +47,9 @@ class ArucoDetector:
             [-half_len, -half_len, 0]
         ], dtype=np.float32)
 
+        self.aruco_pose_pub = rospy.Publisher("/aruco_pose", PoseStamped, queue_size=10)
+        self.tf_broadcaster = tf.TransformBroadcaster()
+
     def camera_info_callback(self, msg):
         self.camera_matrix = np.array(msg.K).reshape((3, 3))
         self.dist_coeffs = np.array(msg.D)
@@ -64,7 +68,7 @@ class ArucoDetector:
 
             pose_array = PoseArray()
             pose_array.header.stamp = rospy.Time.now()
-            pose_array.header.frame_id = "odom"
+            pose_array.header.frame_id = "turtlebot/kobuki/base_footprint"
 
             for i in range(len(ids)):
                 try:
@@ -73,7 +77,7 @@ class ArucoDetector:
                         self.camera_matrix, self.dist_coeffs)
 
                     (trans, rot) = self.tf_listener.lookupTransform(
-                        "odom", "realsense_color_frame", rospy.Time(0))
+                        "turtlebot/kobuki/base_footprint", "realsense_color_optical_frame", rospy.Time(0))
                     
                     T_wc = tft.compose_matrix(translate=trans, angles=tft.euler_from_quaternion(rot))
 
@@ -86,6 +90,10 @@ class ArucoDetector:
                     R_cm, _ = cv2.Rodrigues(rvec)
                     R_ros = R_cv2ros @ R_cm
                     tvec_ros = R_cv2ros @ tvec
+                    # offset_cam = np.array([0, 0, 0])  # offset 15 cm down in camera frame
+                    # tvec_offset = tvec.flatten() + offset_cam
+                    # tvec_ros = R_cv2ros @ tvec_offset
+
 
                     T_cm = np.eye(4)
                     T_cm[:3, :3] = R_ros
@@ -93,6 +101,13 @@ class ArucoDetector:
 
                     T_wm = T_wc @ T_cm
                     pos = T_wm[:3, 3]
+
+                    pos[1] -= 0.15  # Add 0.5 meters along z-axis
+                    # if hasattr(self.blackboard, "start_pos") and len(self.blackboard.start_pos) == 3:
+                    #     pos[2] = self.blackboard.start_pos[2]
+                    #     rospy.loginfo(f"[ArucoDetector] Adjusted Z to match start_pos: {pos[2]}")
+                    # else:
+                    #     rospy.logwarn(f"[ArucoDetector] No start_pos found. Using default Z: {pos[2]}")
                     quat = tft.quaternion_from_matrix(T_wm)
 
                     # Draw 3D axis and bounding box
@@ -106,6 +121,32 @@ class ArucoDetector:
                     pose.position = Point(*pos)
                     pose.orientation = Quaternion(*quat)
                     pose_array.poses.append(pose)
+
+
+                    #
+                    quat = tft.quaternion_from_matrix(T_wm)
+
+                    self.tf_broadcaster.sendTransform(
+                        translation=pos,
+                        rotation=quat,
+                        time=rospy.Time.now(),
+                        child="aruco_marker",
+                        parent="turtlebot/kobuki/base_footprint"
+                    )
+
+                    pose_msg = PoseStamped()
+                    pose_msg.header.stamp = rospy.Time.now()
+                    pose_msg.header.frame_id = "turtlebot/kobuki/base_footprint"
+
+                    pose_msg.pose.position.x = pos[0]
+                    pose_msg.pose.position.y = pos[1]
+                    pose_msg.pose.position.z = pos[2]
+                    pose_msg.pose.orientation.x = quat[0]
+                    pose_msg.pose.orientation.y = quat[1]
+                    pose_msg.pose.orientation.z = quat[2]
+                    pose_msg.pose.orientation.w = quat[3]
+
+                    self.aruco_pose_pub.publish(pose_msg)
 
                 except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
                     rospy.logwarn("TF transform from odom to camera_color_frame not available.")

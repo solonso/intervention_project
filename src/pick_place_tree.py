@@ -192,11 +192,11 @@ if __name__ == "__main__":
     # ])
 
     root.add_children([
-        retry_home,
+        # retry_home,
         # retry_save_start,
 
         aruco,
-        retry_moveBase_1,
+        # retry_moveBase_1,
         retry_moveArm,
         
         # retry_moveBack,

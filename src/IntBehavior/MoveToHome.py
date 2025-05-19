@@ -84,3 +84,5 @@ class MoveToHome(py_trees.behaviour.Behaviour):
         else:
             return py_trees.common.Status.RUNNING
 
+# JointPosition("J1", np.array([-0.5]), self.robot, joint=1),
+            # JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
