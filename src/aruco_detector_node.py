@@ -64,7 +64,7 @@ class ArucoDetector:
 
             pose_array = PoseArray()
             pose_array.header.stamp = rospy.Time.now()
-            pose_array.header.frame_id = "world_ned"
+            pose_array.header.frame_id = "odom"
 
             for i in range(len(ids)):
                 try:
@@ -73,7 +73,7 @@ class ArucoDetector:
                         self.camera_matrix, self.dist_coeffs)
 
                     (trans, rot) = self.tf_listener.lookupTransform(
-                        "world_ned", "camera_color_frame", rospy.Time(0))
+                        "odom", "realsense_color_frame", rospy.Time(0))
                     
                     T_wc = tft.compose_matrix(translate=trans, angles=tft.euler_from_quaternion(rot))
 
@@ -99,7 +99,7 @@ class ArucoDetector:
                     # cv2.drawFrameAxes(frame, self.camera_matrix, self.dist_coeffs, rvec, tvec, 0.03)
 
                     # Print marker ID and world coordinates
-                    rospy.loginfo(f"ID {ids[i][0]}: Position (world_ned) = x:{pos[0]:.3f}, y:{pos[1]:.3f}, z:{pos[2]:.3f}")
+                    rospy.loginfo(f"ID {ids[i][0]}: Position (odom) = x:{pos[0]:.3f}, y:{pos[1]:.3f}, z:{pos[2]:.3f}")
 
                     # Publish pose
                     pose = Pose()
@@ -108,7 +108,7 @@ class ArucoDetector:
                     pose_array.poses.append(pose)
 
                 except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
-                    rospy.logwarn("TF transform from world_ned to camera_color_frame not available.")
+                    rospy.logwarn("TF transform from odom to camera_color_frame not available.")
 
             self.pose_array_pub.publish(pose_array)
 

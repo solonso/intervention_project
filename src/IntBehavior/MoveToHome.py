@@ -8,7 +8,7 @@ from subtasks import *
 class MoveToHome(py_trees.behaviour.Behaviour):
     def __init__(self, name):
         super().__init__(name)
-        self.goals = [np.array([0.30, 0, -0.20])]  # ensure it's a list of arrays
+        self.goals = [np.array([-0.30, 0, -0.20])]  # ensure it's a list of arrays
         self.tolerance = 0.01
         self.current_idx = 0
         self.robot = MobileManipulator()
@@ -18,8 +18,8 @@ class MoveToHome(py_trees.behaviour.Behaviour):
         goal = self.goals[self.current_idx].reshape(3, 1)
         # self.tasks = [Position3D("EE Position", goal, self.robot, link=6)]
         self.tasks = [
-            # JointPosition("Back1", np.array([0.0]), self.robot, joint=1),
-            # JointPosition("Back1", np.array([0.0]), self.robot, joint=2),
+            # JointPosition("J1", np.array([-0.5]), self.robot, joint=1),
+            # JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
             JointLimits(
                 "Joint 1 limit",
                 np.array([[0.0]]),

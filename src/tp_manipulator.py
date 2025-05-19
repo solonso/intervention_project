@@ -17,6 +17,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 from geometry_msgs.msg import Point, Quaternion
 import numpy as np 
 import rospkg
+from geometry_msgs.msg import Twist
 
 class TaskPriority:
     def __init__(self,robot, goals,tasks,tolerance,weight,use_timer=True):
@@ -55,10 +56,11 @@ class TaskPriority:
         rospy.Subscriber("/turtlebot/kobuki/odom", Odometry, self.odom_cbk)
         self.vel_pub = rospy.Publisher(self.velocity_command_topic, Float64MultiArray, queue_size=10)
         self.wheel_pub = rospy.Publisher("/turtlebot/kobuki/commands/wheel_velocities", Float64MultiArray, queue_size=10)
+        self.wheel_pub2 = rospy.Publisher("/turtlebot/kobuki/commands/velocity", Twist, queue_size=10)
 
 
         self.pose_EE_pub = rospy.Publisher('pose_EE', PoseStamped, queue_size=10)
-        # self.goal_pub = rospy.Publisher('goal', PoseStamped, queue_size=10)
+        self.goal_pub = rospy.Publisher('goal', PoseStamped, queue_size=10)
         # self.marker_pub = rospy.Publisher('visualization_marker', Marker, queue_size=10)
         if use_timer:
             self.control_timer = rospy.Timer(rospy.Duration(0.05), self.control_loop)
@@ -169,12 +171,24 @@ class TaskPriority:
 
         w = dq[0, 0]
         v = dq[1, 0]
-        v_r = (2 * v + w * self.wheel_base) / (2 * self.wheel_radius)
-        v_l = (2 * v - w * self.wheel_base) / (2 * self.wheel_radius)
+        # v_r = (2 * v + w * self.wheel_base) / (2 * self.wheel_radius)
+        # v_l = (2 * v - w * self.wheel_base) / (2 * self.wheel_radius)
 
-        wheel_msg = Float64MultiArray()
-        wheel_msg.data = [v_r, v_l]
-        self.wheel_pub.publish(wheel_msg)
+        # wheel_msg = Float64MultiArray()
+        # wheel_msg.data = [v_r, v_l]
+        # self.wheel_pub.publish(wheel_msg)
+
+         # Mobile base velocity (v: linear, w: angular)
+
+        wheel_msg = Twist()
+        wheel_msg.linear.x = v     # forward velocity
+        wheel_msg.linear.y = 0.0
+        wheel_msg.linear.z = 0.0
+        wheel_msg.angular.x = 0.0
+        wheel_msg.angular.y = 0.0
+        wheel_msg.angular.z = w    # rotational velocity
+
+        self.wheel_pub2.publish(wheel_msg)
     
     def control_loop(self, event):
         self.run_control_loop()
@@ -350,7 +364,7 @@ class TaskPriority:
 def main():
     rospy.init_node('task_priority_node', anonymous=True)
     goals = [ 
-                np.array([0.30, -0.1, -0.1]),
+                np.array([-0.30, 0, -0.2]),
                 np.array([0.20, -0.1, -0.2]),
                 np.array([0.35, -0.1, -0.15])
         ]
