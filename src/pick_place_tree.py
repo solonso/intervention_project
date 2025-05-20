@@ -220,14 +220,44 @@ if __name__ == "__main__":
     filepath = rospack.get_path("intervention_project")
     py_trees.display.render_dot_tree(root=root, target_directory=filepath)   
     # Tick the tree until completion.
+    # try:
+    #     while not rospy.is_shutdown():
+    #         behavior_tree.tick()
+    #         if behavior_tree.root.status == py_trees.common.Status.SUCCESS:
+    #             break
+    #         time.sleep(0.5)
+    # except KeyboardInterrupt:
+    #     pass
+
+    # ========== Save logs to file ==========
+    # try:
+    #     while not rospy.is_shutdown():
+    #         behavior_tree.tick()
+    #         if behavior_tree.root.status == py_trees.common.Status.SUCCESS:
+    #             # === Export log to file ===
+    #             import pickle
+    #             with open('/tmp/task_logs.pkl', 'wb') as f:
+    #                 pickle.dump({
+    #                     'time': home.time_series,
+    #                     'EE Position': home.error_logs["EE Position"],
+    #                     'Joint limits': home.error_logs["Joint limits"]
+    #                 }, f)
+    #             break
+    #         time.sleep(0.5)
+    # except KeyboardInterrupt:
+    #     pass
+
     try:
         while not rospy.is_shutdown():
             behavior_tree.tick()
             if behavior_tree.root.status == py_trees.common.Status.SUCCESS:
+                rospy.loginfo("[Main] Behavior tree completed successfully.")
                 break
             time.sleep(0.5)
     except KeyboardInterrupt:
-        pass
+        rospy.loginfo("[Main] Interrupted by user.")
+
+    # ========== End of logs ==========
 
 
 

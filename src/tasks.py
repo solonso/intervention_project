@@ -12,12 +12,12 @@ class Task:
         name (string): title of the task
         desired (Numpy array): desired sigma (goal)
     '''
-    def __init__(self, name, desired):
+    def __init__(self, name, desired, K=None):
         self.name = name # task title
         self.sigma_d = desired # desired sigma
         self.error_norm = [] # list to store the error norm
         self.FeedForwardVelocity = np.zeros_like(desired) # 3a.field holding the feedforward velocity vector.
-        self.K = np.eye(len(desired)) # 3b.field holding the gain matrix K.
+        self.K = K #np.eye(len(desired)) # 3b.field holding the gain matrix K.
         
     '''
         Method updating the task variables (abstract).

@@ -5,12 +5,12 @@ from mobilemanipulator import MobileManipulator
 from subtasks import *
 
 class MoveBase(py_trees.behaviour.Behaviour):
-    def __init__(self, name="MoveBase"):
+    def __init__(self, name="MoveBase", goal = np.array([0.2267636983169091*5, -0.003391963579206585, -0.2791825008726011])):
         super().__init__(name)
         self.tolerance = 0.01
         self.robot = MobileManipulator()
         self.tp = None
-        self.goal = None
+        self.goal = goal
 
         self.blackboard = py_trees.blackboard.Client(name="MoveBaseBB")
         self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.READ)
@@ -19,63 +19,65 @@ class MoveBase(py_trees.behaviour.Behaviour):
 
     def initialise(self):
         self.tp = None
-        self.goal = None
+        # self.goal = None
+
+        # self.goal = np.array([0.2267636983169091*5, -0.003391963579206585, -0.2791825008726011])
 
         # Priority order
-        for key in ["aruco_goal", "goal", "start_pos"]:
-            try:
-                val = np.array(getattr(self.blackboard, key))
-                if val.size == 3:
-                    self.goal = val.reshape(3, 1)
-                    self.logger.info(f"[MoveBase] Using {key}: {val}")
-                    break
-            except Exception as e:
-                self.logger.warn(f"[MoveBase] Error reading {key}: {e}")
+        # for key in ["aruco_goal", "goal", "start_pos"]:
+        #     try:
+        #         val = np.array(getattr(self.blackboard, key))
+        #         if val.size == 3:
+        #             self.goal = val.reshape(3, 1)
+        #             self.logger.info(f"[MoveBase] Using {key}: {val}")
+        #             break
+        #     except Exception as e:
+        #         self.logger.warn(f"[MoveBase] Error reading {key}: {e}")
 
         if self.goal is None:
             self.logger.warning("[MoveBase] No valid goal found in blackboard.")
             return
 
         self.tasks = [
-            JointLimits(
-                "Joint 1 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                1
-            ),
+            # JointLimits(
+            #     "Joint 1 limit",
+            #     np.array([[0.0]]),
+            #     np.array([0.5, 0.05, -0.5, 0.05]),
+            #     1
+            # ),
 
-            JointLimits(
-                "Joint 2 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                2
-            ),
-            JointLimits(
-                "Joint 3 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                3
-            ),
+            # JointLimits(
+            #     "Joint 2 limit",
+            #     np.array([[0.0]]),
+            #     np.array([0.5, 0.05, -0.5, 0.05]),
+            #     2
+            # ),
+            # JointLimits(
+            #     "Joint 3 limit",
+            #     np.array([[0.0]]),
+            #     np.array([0.5, 0.05, -0.5, 0.05]),
+            #     3
+            # ),
 
-            JointLimits(
-                "Joint 4 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                4
-            ),
-            JointLimits(
-                "Joint 5 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                5
-            ),
+            # JointLimits(
+            #     "Joint 4 limit",
+            #     np.array([[0.0]]),
+            #     np.array([0.5, 0.05, -0.5, 0.05]),
+            #     4
+            # ),
+            # JointLimits(
+            #     "Joint 5 limit",
+            #     np.array([[0.0]]),
+            #     np.array([0.5, 0.05, -0.5, 0.05]),
+            #     5
+            # ),
 
-            JointLimits(
-                "Joint 6 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                6
-            ),
+            # JointLimits(
+            #     "Joint 6 limit",
+            #     np.array([[0.0]]),
+            #     np.array([0.5, 0.05, -0.5, 0.05]),
+            #     6
+            # ),
             Position3D("EE Position", self.goal, self.robot, link=6)]
         self.tp = TaskPriority(robot=self.robot, goals=[self.goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,

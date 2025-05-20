@@ -3,6 +3,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 from geometry_msgs.msg import PoseStamped
 from common import *
+import rospy
 
 
 
@@ -30,6 +31,7 @@ class MobileManipulator:
 
         # Revolute joints: All four joints are revolute
         self.revolute = [True, False,True, True, True, True]
+        self.transforms = []
 
         
         # self.update(0.0, 0.0)
@@ -215,9 +217,15 @@ class MobileManipulator:
     def getTransforms(self):
         return self.transforms
     
+    # def getEETransform(self):
+    #     """Get the end-effector transform from the chain."""
+    #     return self.transforms[-1]
     def getEETransform(self):
-        """Get the end-effector transform from the chain."""
+        if not self.transforms:
+            rospy.logwarn("[MobileManipulator] getEETransform called but transforms not yet initialized.")
+            return np.eye(4)
         return self.transforms[-1]
+
 
     def getEEJacobian(self):
         """Return the analytical Jacobian (using your closed-form computation)."""
@@ -258,6 +266,12 @@ class MobileManipulator:
     def getLinkJacobian(self, link):
         return self.jacobianLink(link)
 
+    # def getLinkTransformation(self):
+    #     return self.transforms[-1]
     def getLinkTransformation(self):
+        if not self.transforms:
+            rospy.logwarn("[MobileManipulator] getLinkTransformation called but transforms are missing.")
+            return np.eye(4)
         return self.transforms[-1]
+
     
