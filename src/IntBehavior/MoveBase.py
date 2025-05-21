@@ -105,6 +105,9 @@ class MoveBase(py_trees.behaviour.Behaviour):
         dq, err_norm = self.tp.run_control_step()
         self.tp.send_velocity(dq)
 
+        T = self.tp.robot.getEETransform()
+        print(f"Current EE Base position: {T[0, 3]}, {T[1, 3]}, {T[2, 3]}")
+
         if err_norm < self.tolerance:
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.RUNNING

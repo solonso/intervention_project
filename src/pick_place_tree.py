@@ -133,7 +133,9 @@ if __name__ == "__main__":
     # Create pick behaviors.
     # init_map = Explore("Scan")
     # scan = Explore("Scan")
-    home = MoveToHome("Home", goals = [np.array([0.3272562135696976, -0.002613269784558674, -0.282578729362354])])
+    # home1 = MoveToHome("Home_1", goals=[np.array([-0.2267636983169091, -0.003391963579206585, -0.2791825008726011])])
+    # home2 = MoveToHome("Home_2", goals=[np.array([0.32753366909241804, -0.01998083018706276, -0.278862933533994])])
+    home = MoveToHome("Home", goals=[np.array([-0.2267636983169091, -0.003391963579206585, -0.2791825008726011])])
     home_arm = MoveToHome("HomeArm", [np.array([0.2267455111029498, 0.015836483246103858, -0.2822840067648479])])
     # moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.05)
 
@@ -249,6 +251,16 @@ if __name__ == "__main__":
     try:
         while not rospy.is_shutdown():
             behavior_tree.tick()
+
+            goal = getattr(blackboard, "goal", None)
+            aruco_goal = getattr(blackboard, "aruco_goal", None)
+            start_pos = getattr(blackboard, "start_pos", None)
+            # drop_goal = getattr(blackboard, "drop_goal", None)
+
+            rospy.loginfo(f"[BB] goal: {goal}")
+            rospy.loginfo(f"[BB] aruco_goal: {aruco_goal}")
+            rospy.loginfo(f"[BB] start_pos: {start_pos}")
+            # rospy.loginfo(f"[BB] drop_goal: {drop_goal}")
             if behavior_tree.root.status == py_trees.common.Status.SUCCESS:
                 break
             time.sleep(0.5)

@@ -20,7 +20,9 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
         self.marker_length = marker_length
 
         # Subscribers
-        self.image_sub = rospy.Subscriber('/turtlebot/kobuki/realsense/color/image_color', Image, self.image_callback)
+        self.image_sub = rospy.Subscriber('/turtlebot/kobuki/realsense/color/image_raw', Image, self.image_callback)
+
+        # self.image_sub = rospy.Subscriber('/turtlebot/kobuki/realsense/color/image_color', Image, self.image_callback)
         self.info_sub = rospy.Subscriber('/turtlebot/kobuki/realsense/color/camera_info', CameraInfo, self.camera_info_callback)
 
         # Publisher
@@ -78,7 +80,9 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
 
                         # Transform from camera to odom/world
                         (trans, rot) = self.tf_listener.lookupTransform(
-                            "odom", "camera_color_frame", rospy.Time(0))
+                            "odom", "realsense_color_frame", rospy.Time(0))
+                        # (trans, rot) = self.tf_listener.lookupTransform(
+                        #     "odom", "camera_color_frame", rospy.Time(0))
 
                         T_wc = tft.compose_matrix(translate=trans, angles=tft.euler_from_quaternion(rot))
 
@@ -99,6 +103,7 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
 
                         T_wm = T_wc @ T_cm
                         pos = T_wm[:3, 3]
+                        # pos[0] = -pos[0]  # Adjust X coordinate
                         quat = tft.quaternion_from_matrix(T_wm)
                         aruco = pos.copy()
                         # Adjust Z from blackboard if available
@@ -143,58 +148,10 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
                         marker.color.a = 1.0
                         self.marker_pub.publish(marker)
 
-                        # # === GREEN SPHERE Marker (goal with Z offset) ===
-                        
-
-                        # goal_marker = Marker()
-                        # goal_marker.header.frame_id = "odom"
-                        # goal_marker.header.stamp = rospy.Time.now()
-                        # goal_marker.ns = "pickgoal"
-                        # goal_marker.id = 1000 + int(ids[i][0])
-                        # goal_marker.type = Marker.SPHERE
-                        # goal_marker.action = Marker.ADD
-                        # goal_marker.pose.position.x = pick_goal[0]
-                        # goal_marker.pose.position.y = pick_goal[1]
-                        # goal_marker.pose.position.z = pick_goal[2]
-                        # goal_marker.pose.orientation.x = 0.0
-                        # goal_marker.pose.orientation.y = 0.0
-                        # goal_marker.pose.orientation.z = 0.0
-                        # goal_marker.pose.orientation.w = 1.0
-                        # goal_marker.scale.x = 0.02
-                        # goal_marker.scale.y = 0.02
-                        # goal_marker.scale.z = 0.02
-                        # goal_marker.color.r = 0.0
-                        # goal_marker.color.g = 1.0
-                        # goal_marker.color.b = 0.0
-                        # goal_marker.color.a = 1.0
-                        # self.marker_pub.publish(goal_marker)
-
-                        # goal_marker = Marker()
-                        # goal_marker.header.frame_id = "odom"
-                        # goal_marker.header.stamp = rospy.Time.now()
-                        # goal_marker.ns = "basegoal"
-                        # goal_marker.id = 1000 + int(ids[i][0])
-                        # goal_marker.type = Marker.SPHERE
-                        # goal_marker.action = Marker.ADD
-                        # goal_marker.pose.position.x = base_goal[0]
-                        # goal_marker.pose.position.y = base_goal[1]
-                        # goal_marker.pose.position.z = base_goal[2]
-                        # goal_marker.pose.orientation.x = 0.0
-                        # goal_marker.pose.orientation.y = 0.0
-                        # goal_marker.pose.orientation.z = 0.0
-                        # goal_marker.pose.orientation.w = 1.0
-                        # goal_marker.scale.x = 0.02
-                        # goal_marker.scale.y = 0.02
-                        # goal_marker.scale.z = 0.02
-                        # goal_marker.color.r = 0.0
-                        # goal_marker.color.g = 1.0
-                        # goal_marker.color.b = 0.0
-                        # goal_marker.color.a = 1.0
-                        # self.marker_pub.publish(goal_marker)
-
                         # Update blackboard
                         self.blackboard.aruco_goal = pos.tolist()
                         rospy.loginfo(f"Blackboard goal set to: {self.blackboard.aruco_goal}")
+                        
                         return py_trees.common.Status.SUCCESS
 
                     except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
