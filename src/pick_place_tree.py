@@ -121,13 +121,20 @@ if __name__ == "__main__":
     #blackboard.register_key("goals", access=py_trees.common.Access.WRITE)
     blackboard.register_key("goal", access=py_trees.common.Access.WRITE)
     # blackboard.set("goals",  [[2, 0.7],[3,1]])
-    blackboard.set("goal",[])# [3, -0.1, -0.1])
+    blackboard.set("goal",[]) # [0.3, 0.5, -0.2])# [3, -0.1, -0.1])
     ##############
     blackboard.register_key("aruco_goal", access=py_trees.common.Access.WRITE)
     blackboard.register_key("start_pos", access=py_trees.common.Access.WRITE)
     blackboard.register_key("drop_goal", access=py_trees.common.Access.WRITE)
     blackboard.set("aruco_goal", [])
     blackboard.set("start_pos", [])
+    blackboard.set("drop_goal", [])
+
+    print("[Debug] goal:", blackboard.get("goal"))
+    print("[Debug] aruco_goal:", blackboard.get("aruco_goal"))
+    print("[Debug] start_pos:", blackboard.get("start_pos"))
+    print("[Debug] drop_goal:", blackboard.get("drop_goal"))
+
 
 
     # Create pick behaviors.
@@ -174,7 +181,7 @@ if __name__ == "__main__":
     # retry_save_start = RetryUntilSuccess(child=save_start)
 
     # moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.20) # -0.1674864875238509
-    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.1374864875238509, z_lift=-0.20)
+    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.1374864875238509, z_lift=-0.20, goal_key="aruco_goal")
     # dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.02, z_lift=-0.05)
     dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.13, z_lift=-0.20, goal_key="drop_goal")
 
@@ -249,6 +256,17 @@ if __name__ == "__main__":
     try:
         while not rospy.is_shutdown():
             behavior_tree.tick()
+
+            goal = getattr(blackboard, "goal", None)
+            aruco_goal = getattr(blackboard, "aruco_goal", None)
+            start_pos = getattr(blackboard, "start_pos", None)
+            drop_goal = getattr(blackboard, "drop_goal", None)
+
+            rospy.loginfo(f"[BB] goal: {goal}")
+            rospy.loginfo(f"[BB] aruco_goal: {aruco_goal}")
+            rospy.loginfo(f"[BB] start_pos: {start_pos}")
+            rospy.loginfo(f"[BB] drop_goal: {drop_goal}")
+
             if behavior_tree.root.status == py_trees.common.Status.SUCCESS:
                 break
             time.sleep(0.5)

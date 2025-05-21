@@ -45,7 +45,9 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
         self.blackboard.register_key("start_pos", access=py_trees.common.Access.READ)
 
 
-        self.blackboard.register_key(key="goal", access=py_trees.common.Access.WRITE)
+        # self.blackboard.register_key(key="goal", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key="aruco_goal", access=py_trees.common.Access.WRITE)
+
 
     def image_callback(self, msg):
         try:
@@ -111,8 +113,12 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
                         rospy.loginfo(f"ID {ids[i][0]}: World Position = x:{pos[0]:.3f}, y:{pos[1]:.3f}, z:{pos[2]:.3f}")
 
                         # Set goal to blackboard (first marker only)
-                        self.blackboard.goal = pos.tolist()
-                        rospy.loginfo(f"Blackboard goal set to: {self.blackboard.goal}")
+                        # self.blackboard.goal = pos.tolist()
+                        self.blackboard.aruco_goal = pos.tolist()
+
+                        # rospy.loginfo(f"Blackboard goal set to: {self.blackboard.goal}")
+                        rospy.loginfo(f"Blackboard goal set to: {self.blackboard.aruco_goal}")
+
                         return py_trees.common.Status.SUCCESS
 
                     except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
