@@ -77,8 +77,6 @@ class JointPosition(Task):
         self.active = True  # task is active
 
     def update(self, robot):
-        # self.J = np.zeros((1, robot.getDOF()))  # reset jacobian
-        # self.J[0, self.joint] = 1  # activate jacobian for selected joint
         joint_offset = 2  # if base is [0,1] and arm starts at index 2
         self.J = np.zeros((1, robot.getDOF()))
         self.J[0, joint_offset + self.joint] = 1  # activate jacobian for selected joint
@@ -88,65 +86,48 @@ class JointPosition(Task):
         self.err = self.getDesired() - sigma  # compute joint error
 
 class JointLimits(Task):
-    def __init__(self, name, desired, activation, link):
-        """
-        Args:
-            name (str): Name of the task
-            desired (np.ndarray): Placeholder (unused, but required by Task superclass)
-            activation (np.ndarray): [upper_limit, upper_margin, lower_limit, lower_margin]
-            link (int): Link number (1-based)
-        """
-        super().__init__(name, desired)
-        self.activation = activation
-        self.link = link
-        self.J = np.zeros((1, 6))  # assuming 4-DOF
-        self.err = np.zeros((1, 1))
-        self.a = 0  # activation state: 0 (inactive), 1 (lower), -1 (upper)
-        self.active = False
-        self.error_norm = []
-
+    def __init__(self, name, joint_limits, activation_margin, joint_num, robot):
+        super().__init__(name, 0)
+        self.joint_limits = joint_limits  # [lower_limit, upper_limit]
+        self.activation_margin = activation_margin  # [activation, deactivation]
+        self.num_joints = robot.getDOF()
+        self.J = np.zeros((1, self.num_joints))  # jacobian matrix for a single joint task
+        self.joint_num = joint_num
+        self.err = np.zeros((1, 1))  # error vector
+        self.active = 0  # State: -1 (upper limit), 0 (inactive), 1 (lower limit)
+    
     def isActive(self):
         return self.active
 
     def update(self, robot):
-        # get orientation of this link
-        # transform = robot.getLinkTransformation()
-        # orientation = np.arctan2(transform[1, 0], transform[0, 0])  # yaw
-
-        orientation = np.arctan2(robot.getLinkTransformation()[1, 2],
-                                robot.getLinkTransformation()[0, 2])
-
-        # always log joint position
-        if not hasattr(self, 'error_norm'):
-            self.error_norm = []
-        self.error_norm.append(orientation)
-
-        # unpack thresholds
-        upper, upper_margin, lower, lower_margin = self.activation
-
-        # update Jacobian: rotation about Z
+    
         self.J.fill(0)
-        self.J[0, :] = robot.getLinkJacobian(self.link)[-1, :]
+        self.J[0, self.joint_num] = 1 #activating the constraint for a joint 
+        
+        self.err[0, 0] = self.active #erro update based on the activation state
+        
+        # Get current position and thresholds
+        joint_pos = robot.getJointPos(self.joint_num) #current joint position
+        lower, upper = self.joint_limits # joint limits
+        act_margin, deact_margin = self.activation_margin # activation thresholds
 
-        # deactivate if moved away from limits
-        if self.a == 1 and orientation >= lower + lower_margin:
-            self.a = 0
-            self.active = False
-            self.err[0, 0] = 0.0
-
-        if self.a == -1 and orientation <= upper - upper_margin:
-            self.a = 0
-            self.active = False
-            self.err[0, 0] = 0.0
-
-        # activate lower limit
-        if self.a == 0 and orientation <= lower + lower_margin:
-            self.a = 1
-            self.active = True
-            self.err[0, 0] = 1.0
-
-        # activate upper limit
-        if self.a == 0 and orientation >= upper - upper_margin:
-            self.a = -1
-            self.active = True
-            self.err[0, 0] = -1.0
+        # store distance norm in error_norm
+        self.error_norm.append(joint_pos)
+        
+        # updating activation state based on thresholds and joint position
+        if self.active == 0:
+            # Check upper activation threshold
+            if joint_pos >= upper - act_margin:
+                self.active = -1  # activate upper limit avoidance
+            # Check lower activation threshold
+            elif joint_pos <= lower + act_margin:
+                self.active = 1   # activate lower limit avoidance
+        
+        elif self.active == -1:
+            # Check upper deactivation threshold
+            if joint_pos <= upper - deact_margin:
+                self.active = 0   # deactivate upper limit
+        elif self.active == 1:
+            # Check lower deactivation threshold
+            if joint_pos >= lower + deact_margin:
+                self.active = 0   # deactivate lower limit

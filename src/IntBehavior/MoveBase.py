@@ -5,12 +5,12 @@ from mobilemanipulator import MobileManipulator
 from subtasks import *
 
 class MoveBase(py_trees.behaviour.Behaviour):
-    def __init__(self, name="MoveBase"):
+    def __init__(self, name="MoveBase", goal = np.array([0.2267636983169091*5, -0.003391963579206585, -0.2791825008726011])):
         super().__init__(name)
         self.tolerance = 0.01
         self.robot = MobileManipulator()
         self.tp = None
-        self.goal = None
+        self.goal = goal
 
         self.blackboard = py_trees.blackboard.Client(name="MoveBaseBB")
         self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.READ)
@@ -19,63 +19,11 @@ class MoveBase(py_trees.behaviour.Behaviour):
 
     def initialise(self):
         self.tp = None
-        self.goal = None
-
-        # Priority order
-        for key in ["aruco_goal", "goal", "start_pos"]:
-            try:
-                val = np.array(getattr(self.blackboard, key))
-                if val.size == 3:
-                    self.goal = val.reshape(3, 1)
-                    self.logger.info(f"[MoveBase] Using {key}: {val}")
-                    break
-            except Exception as e:
-                self.logger.warn(f"[MoveBase] Error reading {key}: {e}")
-
         if self.goal is None:
             self.logger.warning("[MoveBase] No valid goal found in blackboard.")
             return
 
         self.tasks = [
-            JointLimits(
-                "Joint 1 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                1
-            ),
-
-            JointLimits(
-                "Joint 2 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                2
-            ),
-            JointLimits(
-                "Joint 3 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                3
-            ),
-
-            JointLimits(
-                "Joint 4 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                4
-            ),
-            JointLimits(
-                "Joint 5 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                5
-            ),
-
-            JointLimits(
-                "Joint 6 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                6
-            ),
             Position3D("EE Position", self.goal, self.robot, link=6)]
         self.tp = TaskPriority(robot=self.robot, goals=[self.goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,
@@ -94,58 +42,3 @@ class MoveBase(py_trees.behaviour.Behaviour):
         if err_norm < self.tolerance:
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.RUNNING
-
-
-
-# import numpy as np
-# import py_trees
-# from tp_manipulator import TaskPriority
-# from mobilemanipulator import MobileManipulator
-# from subtasks import Position3D
-
-# class MoveBase(py_trees.behaviour.Behaviour):
-#     def __init__(self, name):
-#         super().__init__(name) 
-#         self.tolerance = 0.01
-#         self.current_idx = 0
-#         self.robot = MobileManipulator()
-#         self.tp = None
-#         self.blackboard = py_trees.blackboard.Client(name="blackboard")
-#         self.blackboard.register_key(key="goal", access=py_trees.common.Access.READ)
-
-#     def initialise(self):
-#         if self.tp is not None:
-#             return  # already initialized
-
-#         try:
-#             goal = np.array(self.blackboard.goal)
-#             if goal.size != 3:
-#                 self.logger.warning(f"MoveBase: Invalid goal shape or empty goal: {goal}")
-#                 return
-#             goal = goal.reshape(3, 1)
-#         except (AttributeError, ValueError, TypeError) as e:
-#             self.logger.warning(f"MoveBase: Goal not properly set on blackboard: {e}")
-#             return
-
-#         self.tasks = [Position3D("EE Position", goal, self.robot, link=6)]
-#         self.tp = TaskPriority(robot=self.robot, goals=[goal], tasks=self.tasks,
-#                             tolerance=self.tolerance, use_timer=False,
-#                             weight=[100, 100, 1000, 1000, 1000, 1000])
-#         self.logger.info("MoveBase: TaskPriority initialized.")
-
-
-
-#     def update(self):
-#         if self.tp is None:
-#             self.logger.warn("[MoveBase] TP not initialized. Calling initialise()")
-#             self.initialise()
-#             if self.tp is None:
-#                 return py_trees.common.Status.FAILURE
-
-#         dq, err_norm = self.tp.run_control_step()
-#         self.tp.send_velocity(dq)
-#         if err_norm < self.tolerance:
-#             return py_trees.common.Status.SUCCESS
-#         else:
-#             return py_trees.common.Status.RUNNING
-
