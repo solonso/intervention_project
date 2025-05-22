@@ -59,7 +59,7 @@ class Configuration3D(Task):
     
     def update(self, robot):
         self.J[:len(self.sigma_d)-1, :] = robot.getLinkJacobian(self.link)[:len(self.sigma_d)-1, :]
-        self.J[-1, :] = robot.getLinkJacobian(self.link)[-1, :].reshape(1, 4)  # Update orientation Jacobian
+        self.J[-1, :] = robot.getLinkJacobian(self.link)[-1, :].reshape(1, self.num_joints)  # Update orientation Jacobian
         position = robot.getLinkTransformation()[:3, -1].reshape(3,1)
         orientation = np.arctan2(robot.getLinkTransformation()[1, 0],
                                 robot.getLinkTransformation()[0, 0])
@@ -83,12 +83,40 @@ class JointPosition(Task):
         self.J = np.zeros((1, robot.getDOF()))
         self.J[0, joint_offset + self.joint] = 1  # activate jacobian for selected joint
 
-        
-        sigma = robot.getJointPos(self.joint).reshape(1, 1)  # get joint position
-        self.err = self.getDesired() - sigma  # compute joint error
+class BasePosition(Task):
+    def __init__(self, name, desired, robot, link):
+        super().__init__(name, desired)
+        self.num_joints = robot.getDOF()  # number of joints
+        self.link = link  # store selected link index
+        self.J = np.zeros((2, self.link))  # initialize jacobian
+        self.err = np.zeros((2, 1))  # initialize error
+        self.active = True  # task is active
+
+    def update(self, robot):
+        self.J[0:2, :] = robot.getLinkJacobian(self.link)[0:2, :]  # update jacobian
+        sigma = robot.getLinkTransformation()[0:2, -1].reshape(2, 1)  # get base position
+        self.err = self.getDesired() - sigma  # compute base error
+        self.error_norm.append(np.linalg.norm(self.err))  # store error norm
+
+class BaseOrientation(Task):
+    def __init__(self, name, desired, robot, link):
+        super().__init__(name, desired)
+        self.num_joints = robot.getDOF()  # number of joints
+        self.link = link  # store selected link index
+        self.J = np.zeros((1, self.link))  # initialize jacobian
+        self.err = np.zeros((1, 1))  # initialize error
+        self.active = True  # task is active
+
+    def update(self, robot):
+        self.J = robot.getLinkJacobian(self.link)[-1].reshape(1, self.num_joints) # update jacobian
+        angle = np.arctan2(robot.getLinkTransformation()[1, 0], robot.getLinkTransformation()[0, 0])  # compute orientation
+        sigma = np.array([[angle]])  # get base orientation
+        self.err = self.getDesired() - sigma  # compute base error
+        self.error_norm.append(np.linalg.norm(self.err))  # store error norm
+
 
 class JointLimits(Task):
-    def __init__(self, name, desired, activation, link):
+    def __init__(self, name, desired, activation, joint):
         """
         Args:
             name (str): Name of the task
@@ -98,8 +126,8 @@ class JointLimits(Task):
         """
         super().__init__(name, desired)
         self.activation = activation
-        self.link = link
-        self.J = np.zeros((1, 6))  # assuming 4-DOF
+        self.joint = joint
+        self.J = np.zeros((1, 6))  # 6-DOF
         self.err = np.zeros((1, 1))
         self.a = 0  # activation state: 0 (inactive), 1 (lower), -1 (upper)
         self.active = False
@@ -110,11 +138,9 @@ class JointLimits(Task):
 
     def update(self, robot):
         # get orientation of this link
-        # transform = robot.getLinkTransformation()
-        # orientation = np.arctan2(transform[1, 0], transform[0, 0])  # yaw
-
-        orientation = np.arctan2(robot.getLinkTransformation()[1, 2],
-                                robot.getLinkTransformation()[0, 2])
+        # transform = robot.getLinkTransformation(self.link)
+         # get joint position
+        orientation = robot.getJointPos(self.joint).reshape(1, 1)  #np.arctan2(transform[1, 0], transform[0, 0])  # yaw
 
         # always log joint position
         if not hasattr(self, 'error_norm'):
@@ -125,8 +151,10 @@ class JointLimits(Task):
         upper, upper_margin, lower, lower_margin = self.activation
 
         # update Jacobian: rotation about Z
-        self.J.fill(0)
-        self.J[0, :] = robot.getLinkJacobian(self.link)[-1, :]
+        joint_offset = 2  # if base is [0,1] and arm starts at index 2
+        self.J = np.zeros((1, robot.getDOF()))
+        self.J[0, joint_offset + self.joint] = 1  # activate jacobian for selected joint
+
 
         # deactivate if moved away from limits
         if self.a == 1 and orientation >= lower + lower_margin:
