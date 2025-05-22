@@ -84,7 +84,7 @@ class JointPosition(Task):
         self.err = self.getDesired() - sigma  # compute joint error
 
 class JointLimits(Task):
-    def __init__(self, name, desired, activation, link):
+    def __init__(self, name, desired, activation, joint):
         """
         Args:
             name (str): Name of the task
@@ -94,7 +94,7 @@ class JointLimits(Task):
         """
         super().__init__(name, desired)
         self.activation = activation
-        self.link = link
+        self.joint = joint
         self.J = np.zeros((1, 4))  # assuming 4-DOF
         self.err = np.zeros((1, 1))
         self.a = 0  # activation state: 0 (inactive), 1 (lower), -1 (upper)
@@ -106,8 +106,9 @@ class JointLimits(Task):
 
     def update(self, robot):
         # get orientation of this link
-        transform = robot.getLinkTransformation(self.link)
-        orientation = np.arctan2(transform[1, 0], transform[0, 0])  # yaw
+        # transform = robot.getLinkTransformation(self.link)
+         # get joint position
+        orientation = robot.getJointPos(self.joint).reshape(1, 1)  #np.arctan2(transform[1, 0], transform[0, 0])  # yaw
 
         # always log joint position
         if not hasattr(self, 'error_norm'):
@@ -119,7 +120,8 @@ class JointLimits(Task):
 
         # update Jacobian: rotation about Z
         self.J.fill(0)
-        self.J[0, :] = robot.getLinkJacobian(self.link)[-1, :]
+        self.J[0, self.joint] = 1  # activate jacobian for selected joint
+        # self.J[0, :] = robot.getLinkJacobian(self.link)[-1, :]
 
         # deactivate if moved away from limits
         if self.a == 1 and orientation >= lower + lower_margin:

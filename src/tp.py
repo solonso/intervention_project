@@ -15,6 +15,11 @@ class TaskPriority:
         self.robot = Manipulator()
         self.q = self.robot.q
 
+        ####For time based goal switching
+        self.goal_duration = rospy.Duration(10.0)  # time to stay at each goal (in seconds)
+        self.goal_start_time = rospy.Time.now()
+
+
         # self.goals = [
         #     np.array([0.1853, 0.1502, -0.1230]),
         #     np.array([0.1701, 0.1561, -0.161]),
@@ -27,11 +32,11 @@ class TaskPriority:
 
             #  x=0.3026, y=-0.1851, z=-0.1063
             np.array([0.30, -0.2, -0.1]),
-            # np.array([0.40, 0.0, -0.20]),
-            # # np.array([0.25, -0.3, -0.1]),
-            # np.array([0.1701, 0.1561, -0.161]),
-            # np.array([-0.20,   -0.1968, -0.1000]),
-            # np.array([0.0656, 0.1760, -0.055])
+            np.array([0.40, 0.0, -0.20]),
+            np.array([0.25, -0.3, -0.1]),
+            np.array([0.1701, 0.1561, -0.161]),
+            np.array([-0.20,   -0.1968, -0.1000]),
+            np.array([0.0656, 0.1760, -0.055])
         ]
 
 
@@ -49,6 +54,12 @@ class TaskPriority:
 
         ### error log ###
         self.error_log = []
+        self.tasks_log = None  # placeholder
+        self.task_names = None # placeholder
+        self.task_limits = None  # placeholder for dynamic joint limits
+
+
+
 
         rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
 
@@ -74,12 +85,46 @@ class TaskPriority:
     #     np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", self.error_log, delimiter=",")
     #     rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
 
+    # def save_error_log(self):
+    #     tasks_array = np.array(self.tasks_log).T  # shape (time_steps, num_tasks)
+    #     np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", tasks_array, delimiter=",")
+    #     rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
+
     def save_error_log(self):
-        tasks_array = np.array(self.tasks_log).T  # shape (time_steps, num_tasks)
-        np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", tasks_array, delimiter=",")
+        if self.tasks_log is None:
+            rospy.logwarn("No task log data to save.")
+            return
+
+        # Flatten nested arrays to scalars
+        clean_logs = []
+        for log in self.tasks_log:
+            # cleaned = [float(np.asscalar(np.array(x))) if isinstance(x, (list, np.ndarray)) else float(x) for x in log]
+            cleaned = [float(np.array(x).item()) if isinstance(x, (list, np.ndarray)) else float(x) for x in log]
+
+            clean_logs.append(cleaned)
+
+        max_len = max(len(log) for log in clean_logs)
+        padded_logs = [log + [0.0] * (max_len - len(log)) for log in clean_logs]
+
+        tasks_array = np.array(padded_logs).T
+        # np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv", tasks_array, delimiter=",")
+        header = ",".join(self.task_names)
+
+        np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/error_log.csv",
+                tasks_array,
+                delimiter=",",
+                header=header,
+                comments='')
+        
+        if self.task_limits is not None:
+            np.savetxt("/home/chibuzo/catkin_ws/src/intervention_project/task_limits.csv",
+                    np.array(self.task_limits),
+                    delimiter=",",
+                    header="upper,upper_activation,lower,lower_activation",
+                    comments='')
+
+
         rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
-
-
 
     def joint_state_callback(self, data):
         if data.name == self.joint_names:
@@ -104,14 +149,40 @@ class TaskPriority:
 
         dq *= 0.3 #np.clip(dq, -0.3, 0.3)
 
-        if not hasattr(self, 'tasks_log'):
+        # if not hasattr(self, 'tasks_log'):
+        #     self.tasks_log = [[] for _ in range(len(tasks))]
+
+        # if self.tasks_log is None:
+        #     self.tasks_log = [[] for _ in range(len(tasks))]
+
+        if self.tasks_log is None:
             self.tasks_log = [[] for _ in range(len(tasks))]
+            self.task_names = [task.name for task in tasks]
+        
+        #####
+        if self.task_limits is None:
+            self.task_limits = []
+            for task in tasks:
+                if isinstance(task, JointLimits):
+                    self.task_limits.append(task.activation.tolist())  # [0.5, 0.05, -0.5, 0.05]
+                else:
+                    self.task_limits.append([None, None, None, None])
+
+        # for i, task in enumerate(tasks):
+        #     if len(task.error_norm) > 0:
+        #         self.tasks_log[i].append(task.error_norm[-1])
+        #     else:
+        #         self.tasks_log[i].append(0.0)
 
         for i, task in enumerate(tasks):
             if len(task.error_norm) > 0:
-                self.tasks_log[i].append(task.error_norm[-1])
+                val = task.error_norm[-1]
+                if isinstance(val, (list, np.ndarray)):
+                    val = float(np.linalg.norm(val))  # make scalar
+                self.tasks_log[i].append(val)
             else:
                 self.tasks_log[i].append(0.0)
+
 
         return dq.reshape(4, 1)
 
@@ -124,28 +195,28 @@ class TaskPriority:
                 "Joint 1 limit",
                 np.array([[0.0]]),
                 np.array([0.5, 0.05, -0.5, 0.05]),
-                1
+                0
             ),
 
             JointLimits(
                 "Joint 2 limit",
                 np.array([[0.0]]),
                 np.array([0.5, 0.05, -0.5, 0.05]),
-                2
+                1
             ),
 
             JointLimits(
                 "Joint 3 limit",
                 np.array([[0.0]]),
                 np.array([0.5, 0.05, -0.5, 0.05]),
-                3
+                2
             ),
 
             JointLimits(
                 "Joint 4 limit",
                 np.array([[0.0]]),
                 np.array([0.5, 0.05, -0.5, 0.05]),
-                4
+                3
             ),
 
 
@@ -160,6 +231,8 @@ class TaskPriority:
 
         for task in tasks:
             task.update(self.robot)
+
+        
 
 
 
@@ -183,13 +256,19 @@ class TaskPriority:
         self.error_log.append(err_norm)
 
 
-        if err_norm < 0.01:
-            self.wait_counter += 1
-            if self.wait_counter >= self.goal_wait_steps:
-                self.goal_idx = (self.goal_idx + 1) % len(self.goals)
-                self.wait_counter = 0
-        else:
-            self.wait_counter = 0
+        # if err_norm < 0.01:
+        #     self.wait_counter += 1
+        #     if self.wait_counter >= self.goal_wait_steps:
+        #         self.goal_idx = (self.goal_idx + 1) % len(self.goals)
+        #         self.wait_counter = 0
+        # else:
+        #     self.wait_counter = 0
+
+        elapsed_time = rospy.Time.now() - self.goal_start_time
+        if elapsed_time > self.goal_duration:
+            self.goal_idx = (self.goal_idx + 1) % len(self.goals)
+            self.goal_start_time = rospy.Time.now()
+
 
         msg = Float64MultiArray()
         msg.data = dq.flatten().tolist()
