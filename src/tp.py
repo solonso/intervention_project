@@ -31,6 +31,7 @@ class TaskPriority:
         self.goals = [
 
             #  x=0.3026, y=-0.1851, z=-0.1063
+            np.array([0.05, -0.20, -0.05]),
             np.array([0.30, -0.2, -0.1]),
             np.array([0.40, 0.0, -0.20]),
             np.array([0.25, -0.3, -0.1]),
@@ -57,6 +58,8 @@ class TaskPriority:
         self.tasks_log = None  # placeholder
         self.task_names = None # placeholder
         self.task_limits = None  # placeholder for dynamic joint limits
+        self.joint_limit_tasks = []  # will hold references to JointLimits only
+
 
 
 
@@ -122,9 +125,23 @@ class TaskPriority:
                     delimiter=",",
                     header="upper,upper_activation,lower,lower_activation",
                     comments='')
-
-
+            
         rospy.loginfo("Saved error norm log to /home/chibuzo/catkin_ws/src/intervention_project/error_log.csv")
+
+    def save_joint_limits_debug(self):
+        for task in self.joint_limit_tasks:
+            if hasattr(task, 'debug_log') and len(task.debug_log) > 0:
+                fname = f"/home/chibuzo/catkin_ws/src/intervention_project/debug_joint{task.joint}_log.csv"
+                np.savetxt(
+                    fname,
+                    np.array(task.debug_log),
+                    delimiter=",",
+                    header="joint_value,activation_state",
+                    comments=''
+                )
+                rospy.loginfo(f"[TaskPriority] Saved joint {task.joint} debug log to {fname}")
+            else:
+                rospy.logwarn(f"[TaskPriority] No debug log found for joint {task.joint}")
 
     def joint_state_callback(self, data):
         if data.name == self.joint_names:
@@ -226,6 +243,8 @@ class TaskPriority:
             # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=0)  # Ensure shape (1,1)
         ]
         
+        self.joint_limit_tasks = [task for task in tasks if isinstance(task, JointLimits)]
+
         self.robot.update_joints(self.q)
         dq = self.solve_task_priority(tasks)
 
@@ -233,11 +252,6 @@ class TaskPriority:
             task.update(self.robot)
 
         
-
-
-
-
-    
         T = self.robot.getEETransform()
         goal = current_goal.flatten() 
         T_flat = T.flatten()
@@ -249,7 +263,7 @@ class TaskPriority:
         rospy.loginfo("Current EE position: x=%.4f, y=%.4f, z=%.4f", pos[0], pos[1], pos[2])
 
         error = tasks[-1].getError()
-        print(error)
+        # print(error)
         err_norm = np.linalg.norm(error)
 
         ### error log ###
@@ -277,8 +291,9 @@ class TaskPriority:
 def main():
     rospy.init_node('task_priority_node', anonymous=True)
     rospy.sleep(1)
-    TaskPriority()
+    tp = TaskPriority()
     rospy.spin()
+    tp.save_joint_limits_debug()
 
 if __name__ == '__main__':
     try:

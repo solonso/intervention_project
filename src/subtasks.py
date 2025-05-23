@@ -1,5 +1,12 @@
 import numpy as np
 from tasks import Task
+import rospy
+
+# Define ANSI color codes for terminal output
+YELLOW = '\033[93m'
+RED = '\033[91m'
+GREEN = '\033[92m'
+RESET = '\033[0m'
 
 
 '''
@@ -103,45 +110,95 @@ class JointLimits(Task):
 
     def isActive(self):
         return self.active
-
+    
     def update(self, robot):
-        # get orientation of this link
-        # transform = robot.getLinkTransformation(self.link)
-         # get joint position
-        orientation = robot.getJointPos(self.joint).reshape(1, 1)  #np.arctan2(transform[1, 0], transform[0, 0])  # yaw
-
-        # always log joint position
-        if not hasattr(self, 'error_norm'):
-            self.error_norm = []
-        self.error_norm.append(orientation)
-
-        # unpack thresholds
+        orientation = robot.getJointPos(self.joint).reshape(1, 1)
         upper, upper_margin, lower, lower_margin = self.activation
 
-        # update Jacobian: rotation about Z
+        upper_thresh = upper - upper_margin
+        lower_thresh = lower + lower_margin
+
         self.J.fill(0)
-        self.J[0, self.joint] = 1  # activate jacobian for selected joint
-        # self.J[0, :] = robot.getLinkJacobian(self.link)[-1, :]
+        self.J[0, self.joint] = 1
 
-        # deactivate if moved away from limits
-        if self.a == 1 and orientation >= lower + lower_margin:
+        self.error_norm.append(orientation)
+        self.debug_log.append([orientation.item(), self.a])
+
+        # Deactivation
+        if self.a == 1 and orientation >= lower_thresh:
+            rospy.loginfo(f"{YELLOW}[Joint {self.joint}] DEACTIVATE LOWER at {orientation.item():.4f}, threshold = {lower_thresh:.4f}{RESET}")
             self.a = 0
             self.active = False
             self.err[0, 0] = 0.0
 
-        if self.a == -1 and orientation <= upper - upper_margin:
+        elif self.a == -1 and orientation <= upper_thresh:
+            rospy.loginfo(f"{YELLOW}[Joint {self.joint}] DEACTIVATE UPPER at {orientation.item():.4f}, threshold = {upper_thresh:.4f}{RESET}")
             self.a = 0
             self.active = False
             self.err[0, 0] = 0.0
 
-        # activate lower limit
-        if self.a == 0 and orientation <= lower + lower_margin:
+        # Activation
+        elif self.a == 0 and orientation <= lower_thresh:
+            rospy.loginfo(f"{RED}[Joint {self.joint}] ACTIVATE LOWER at {orientation.item():.4f}, threshold = {lower_thresh:.4f}{RESET}")
             self.a = 1
             self.active = True
             self.err[0, 0] = 1.0
 
-        # activate upper limit
-        if self.a == 0 and orientation >= upper - upper_margin:
+        elif self.a == 0 and orientation >= upper_thresh:
+            rospy.loginfo(f"{RED}[Joint {self.joint}] ACTIVATE UPPER at {orientation.item():.4f}, threshold = {upper_thresh:.4f}{RESET}")
             self.a = -1
             self.active = True
             self.err[0, 0] = -1.0
+
+        # Always show state
+        rospy.loginfo(f"{GREEN}[Joint {self.joint}] Position = {orientation.item():.4f}, Activation = {self.a}{RESET}")
+
+
+
+
+    # def update(self, robot):
+    #     # get orientation of this link
+    #     # transform = robot.getLinkTransformation(self.link)
+    #      # get joint position
+    #     orientation = robot.getJointPos(self.joint).reshape(1, 1)  #np.arctan2(transform[1, 0], transform[0, 0])  # yaw
+
+    #     # always log joint position
+    #     if not hasattr(self, 'error_norm'):
+    #         self.error_norm = []
+    #     self.error_norm.append(orientation)
+
+    #      # Log actual joint position and activation flag
+    #     if not hasattr(self, 'debug_log'):
+    #         self.debug_log = []
+    #     self.debug_log.append([orientation.item(), self.a])
+
+    #     # unpack thresholds
+    #     upper, upper_margin, lower, lower_margin = self.activation
+
+    #     # update Jacobian: rotation about Z
+    #     self.J.fill(0)
+    #     self.J[0, self.joint] = 1  # activate jacobian for selected joint
+    #     # self.J[0, :] = robot.getLinkJacobian(self.link)[-1, :]
+
+    #     # deactivate if moved away from limits
+    #     if self.a == 1 and orientation >= lower + lower_margin:
+    #         self.a = 0
+    #         self.active = False
+    #         self.err[0, 0] = 0.0
+
+    #     if self.a == -1 and orientation <= upper - upper_margin:
+    #         self.a = 0
+    #         self.active = False
+    #         self.err[0, 0] = 0.0
+
+    #     # activate lower limit
+    #     if self.a == 0 and orientation <= lower + lower_margin:
+    #         self.a = 1
+    #         self.active = True
+    #         self.err[0, 0] = 1.0
+
+    #     # activate upper limit
+    #     if self.a == 0 and orientation >= upper - upper_margin:
+    #         self.a = -1
+    #         self.active = True
+    #         self.err[0, 0] = -1.0

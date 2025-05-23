@@ -16,6 +16,7 @@ class Task:
         self.name = name # task title
         self.sigma_d = desired # desired sigma
         self.error_norm = [] # list to store the error norm
+        self.debug_log = [] # list to store the debug log
         self.FeedForwardVelocity = np.zeros_like(desired) # 3a.field holding the feedforward velocity vector.
         self.K = np.eye(len(desired)) # 3b.field holding the gain matrix K.
         
