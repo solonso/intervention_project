@@ -90,14 +90,12 @@ if __name__ == "__main__":
     blackboard.register_key("start_pos", access=py_trees.common.Access.WRITE)
     blackboard.set("aruco_goal", [])
     blackboard.set("start_pos", [])
-    
-    # Register and set reset flag
-    blackboard.register_key("reset_home", access=py_trees.common.Access.WRITE)
-    blackboard.set("reset_home", True)
+
 
     # Create pick behaviors.
     home1 = MoveToHome("Home_1", goals=[np.array([-0.2267636983169091, -0.003391963579206585, -0.2791825008726011])])
-    home2 = MoveToHome("Home_2", goals=[np.array([0.32753366909241804, -0.01998083018706276, -0.278862933533994])])
+    home2 = MoveToHome("Home_2", goals=[np.array([0.32753366909241804, -0.01998083018706276, -0.278862933533994])]) # moving to back
+    # home2 = MoveToHome("Home_2", goals=[np.array([-0.13014906560736397, -0.2102965139980466, -0.2789705234523727])]) #moving to a pos
     home3 = MoveToHome("Home_3", goals=[np.array([-0.2267636983169091, -0.003391963579206585, -0.2791825008726011])])
 
 
@@ -117,8 +115,10 @@ if __name__ == "__main__":
     retry_moveBack1 = RetryUntilSuccess(child=moveToBack1)
     retry_moveBack2 = RetryUntilSuccess(child=moveToBack2)
 
-    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.14, z_lift=-0.14, goal=np.array([-0.2267636983169091, -0.003391963579206585, -0.2791825008726011]))
-    dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.14, z_lift=-0.14, goal=np.array([0.32753366909241804, -0.01998083018706276, -0.278862933533994]))
+    # moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.14, z_lift=-0.14, goal=np.array([-0.2267636983169091, -0.003391963579206585, -0.2791825008726011]))
+    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.14, z_lift=-0.14, goal=np.array([1.1260368411177777, -0.0010414116584160828, -0.2739742743035308]))
+    dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.14, z_lift=-0.14, goal=np.array([0.32753366909241804, -0.01998083018706276, -0.278862933533994])) # drop at back
+    # dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.14, z_lift=-0.14, goal=np.array([-0.13014906560736397, -0.2102965139980466, -0.2789705234523727])) # drop at pos
     
 
     retry_moveArm= RetryUntilSuccess(child=moveArm)
@@ -126,7 +126,7 @@ if __name__ == "__main__":
 
     
     #################=============================== Movement behavior =========================
-    moveBase1 = MoveBase("MoveBase1", goal = np.array([0.2267636983169091*5, -0.003391963579206585, -0.2791825008726011]))
+    moveBase1 = MoveBase("MoveBase1", goal = np.array([1.1260368411177777, -0.0010414116584160828, -0.2739742743035308]))
     # moveBase2 = MoveBase("MoveBase2", goal = np.array([0.2267636983169091*5, -0.003391963579206585, -0.2791825008726011]))
 
     retry_moveBase_1 = RetryUntilSuccess(child=moveBase1, name="RetryMoveBase1")
@@ -149,10 +149,10 @@ if __name__ == "__main__":
     root.add_children([
         retry_home1,
         retry_moveBase_1,
-        retry_home3,
         retry_moveArm,
-        retry_home2,
-        retry_dropArm
+        # retry_home2,
+        # retry_dropArm,
+        # retry_home3,
     ])
 
     # Create and setup the behavior tree.

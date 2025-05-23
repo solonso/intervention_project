@@ -13,7 +13,8 @@ class MoveArm(py_trees.behaviour.Behaviour):
         self.z_offset = z_offset       # approach offset
         self.z_lift = z_lift           # lift offset after suction
         self.suction_on = suction_on
-        self.goal = goal
+        self.blackboard.register_key(key="goal", access=py_trees.common.Access.READ)
+        self.goal = self.blackboard.get("goal")  # Default goal if not set
 
         self.robot = MobileManipulator()
         self.tp = None
@@ -21,7 +22,6 @@ class MoveArm(py_trees.behaviour.Behaviour):
         self.phase = "approach"
 
         self.blackboard = py_trees.blackboard.Client(name="blackboard")
-        self.blackboard.register_key(key="goal", access=py_trees.common.Access.READ)
 
     def initialise(self):
         self.tp = None

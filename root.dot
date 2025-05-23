@@ -14,18 +14,6 @@ MoveBase1 [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveBase1, shape=e
 RetryMoveBase1 -> MoveBase1;
 "RetryUntilSuccess*" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess*", shape=ellipse, style=filled];
 Root -> "RetryUntilSuccess*";
-Home_3 [fillcolor=gray, fontcolor=black, fontsize=9, label=Home_3, shape=ellipse, style=filled];
-"RetryUntilSuccess*" -> Home_3;
-"RetryUntilSuccess**" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess**", shape=ellipse, style=filled];
-Root -> "RetryUntilSuccess**";
 MoveArm [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveArm, shape=ellipse, style=filled];
-"RetryUntilSuccess**" -> MoveArm;
-"RetryUntilSuccess***" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess***", shape=ellipse, style=filled];
-Root -> "RetryUntilSuccess***";
-Home_2 [fillcolor=gray, fontcolor=black, fontsize=9, label=Home_2, shape=ellipse, style=filled];
-"RetryUntilSuccess***" -> Home_2;
-"RetryUntilSuccess****" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess****", shape=ellipse, style=filled];
-Root -> "RetryUntilSuccess****";
-DropArm [fillcolor=gray, fontcolor=black, fontsize=9, label=DropArm, shape=ellipse, style=filled];
-"RetryUntilSuccess****" -> DropArm;
+"RetryUntilSuccess*" -> MoveArm;
 }

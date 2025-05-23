@@ -7,14 +7,14 @@ from subtasks import *
 class MoveBase(py_trees.behaviour.Behaviour):
     def __init__(self, name="MoveBase", goal = np.array([0.2267636983169091*5, -0.003391963579206585, -0.2791825008726011])):
         super().__init__(name)
-        self.tolerance = 0.01
+        self.tolerance = 0.20
         self.robot = MobileManipulator()
         self.tp = None
         self.goal = goal
 
         self.blackboard = py_trees.blackboard.Client(name="MoveBaseBB")
         self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.READ)
-        self.blackboard.register_key("goal", access=py_trees.common.Access.READ)
+        self.blackboard.register_key("goal", access=py_trees.common.Access.WRITE)
         self.blackboard.register_key("start_pos", access=py_trees.common.Access.READ)
 
     def initialise(self):
@@ -39,6 +39,10 @@ class MoveBase(py_trees.behaviour.Behaviour):
         dq, err_norm = self.tp.run_control_step()
         self.tp.send_velocity(dq)
 
+        T = self.tp.robot.getEETransform()
+        print(f"Current EE Base position: {T[0, 3]}, {T[1, 3]}, {T[2, 3]}")
+        EE_pos = [T[0, 3], T[1, 3], T[2, 3]]
         if err_norm < self.tolerance:
+            self.blackboard.set("goal", EE_pos)
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.RUNNING
