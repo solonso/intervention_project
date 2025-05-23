@@ -191,14 +191,31 @@ class TaskPriority:
         #     else:
         #         self.tasks_log[i].append(0.0)
 
+        # for i, task in enumerate(tasks):
+        #     if len(task.error_norm) > 0:
+        #         val = task.error_norm[-1]
+        #         if isinstance(val, (list, np.ndarray)):
+        #             val = float(np.linalg.norm(val))  # make scalar
+        #         self.tasks_log[i].append(val)
+        #     else:
+        #         self.tasks_log[i].append(0.0)
+
         for i, task in enumerate(tasks):
-            if len(task.error_norm) > 0:
-                val = task.error_norm[-1]
-                if isinstance(val, (list, np.ndarray)):
-                    val = float(np.linalg.norm(val))  # make scalar
-                self.tasks_log[i].append(val)
+            if isinstance(task, JointLimits):
+                if len(task.debug_log) > 0:
+                    val = task.debug_log[-1][0]  # log the joint position
+                    self.tasks_log[i].append(val)
+                else:
+                    self.tasks_log[i].append(0.0)
             else:
-                self.tasks_log[i].append(0.0)
+                if len(task.error_norm) > 0:
+                    val = task.error_norm[-1]
+                    if isinstance(val, (list, np.ndarray)):
+                        val = float(np.linalg.norm(val))  # make scalar
+                    self.tasks_log[i].append(val)
+                else:
+                    self.tasks_log[i].append(0.0)
+
 
 
         return dq.reshape(4, 1)
@@ -218,14 +235,14 @@ class TaskPriority:
             JointLimits(
                 "Joint 2 limit",
                 np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
+                np.array([0.4, 0.05, -0.5, 0.05]),
                 1
             ),
 
             JointLimits(
                 "Joint 3 limit",
                 np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
+                np.array([0.5, 0.05, -0.1, 0.05]),
                 2
             ),
 

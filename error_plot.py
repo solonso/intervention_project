@@ -42,3 +42,24 @@ plt.legend()
 plt.grid(True)
 plt.tight_layout()
 plt.show()
+
+
+#### # Retry loading dq data while skipping the header row
+dq = np.loadtxt("/home/chibuzo/catkin_ws/src/intervention_project/dq_log.csv", delimiter=",", skiprows=1)
+
+# Time vector assuming 20Hz sampling
+time_vector = np.arange(dq.shape[0]) * 0.05
+
+# Plot each joint velocity
+plt.figure(figsize=(10, 6))
+for i in range(dq.shape[1]):
+    plt.plot(time_vector, dq[:, i], label=f'dq_{i}')
+
+plt.xlabel('Time [s]')
+plt.ylabel('Joint Velocities [rad/s]')
+plt.title('Joint Velocity Commands Over Time')
+plt.legend()
+plt.grid(True)
+plt.tight_layout()
+plt.show()
+
