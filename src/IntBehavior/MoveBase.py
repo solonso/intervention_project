@@ -60,7 +60,7 @@ class MoveBase(py_trees.behaviour.Behaviour):
             Position3D("EE Position", self.goal, self.robot, link=6)]
         self.tp = TaskPriority(robot=self.robot, goals=[self.goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,
-                               weight=[100, 100, 1000, 1000, 1000, 1000])
+                               weight=[100, 100, 1000, 1000, 1000, 1000],caller="MoveBase")
         self.logger.info("[MoveBase] TaskPriority initialized.")
 
     def update(self):
@@ -76,7 +76,9 @@ class MoveBase(py_trees.behaviour.Behaviour):
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.RUNNING
 
-
+    def terminate(self, new_status):
+        if new_status == py_trees.common.Status.SUCCESS:
+            self.tp.save_error_log("MoveBase")
 
 # import numpy as np
 # import py_trees

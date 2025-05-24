@@ -1,5 +1,20 @@
 import numpy as np
 from tasks import Task
+import rospy
+import csv
+from pathlib import Path
+
+# Define ANSI color codes for terminal output
+YELLOW = '\033[93m'
+RED = '\033[91m'
+GREEN = '\033[92m'
+RESET = '\033[0m'
+
+log_path = Path("/home/chibuzo/catkin_ws/src/intervention_project/joint_print_log.csv")
+if not log_path.exists():
+    with open(log_path, mode='w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(["joint", "event", "position", "threshold", "activation"])
 
 
 '''
@@ -117,64 +132,75 @@ class BaseOrientation(Task):
 
 class JointLimits(Task):
     def __init__(self, name, desired, activation, joint):
-        """
-        Args:
-            name (str): Name of the task
-            desired (np.ndarray): Placeholder (unused, but required by Task superclass)
-            activation (np.ndarray): [upper_limit, upper_margin, lower_limit, lower_margin]
-            link (int): Link number (1-based)
-        """
         super().__init__(name, desired)
         self.activation = activation
         self.joint = joint
-        self.J = np.zeros((1, 6))  # 6-DOF
+        self.J = np.zeros((1, 6))  # assuming 4-DOF
         self.err = np.zeros((1, 1))
-        self.a = 0  # activation state: 0 (inactive), 1 (lower), -1 (upper)
+        self.a = 0  # 0: inactive, 1: lower active, -1: upper active
         self.active = False
         self.error_norm = []
+        self.debug_log = []
 
     def isActive(self):
         return self.active
 
+    def log_event(self, event, position, threshold, activation):
+        with open("/home/chibuzo/catkin_ws/src/intervention_project/joint_print_log.csv", mode='a', newline='') as f:
+            writer = csv.writer(f)
+            writer.writerow([self.joint, event, f"{position:.4f}", f"{threshold:.4f}" if threshold is not None else "", activation])
+
     def update(self, robot):
-        # get orientation of this link
-        # transform = robot.getLinkTransformation(self.link)
-         # get joint position
-        orientation = robot.getJointPos(self.joint).reshape(1, 1)  #np.arctan2(transform[1, 0], transform[0, 0])  # yaw
-
-        # always log joint position
-        if not hasattr(self, 'error_norm'):
-            self.error_norm = []
-        self.error_norm.append(orientation)
-
-        # unpack thresholds
+        orientation = robot.getJointPos(self.joint).reshape(1, 1)
         upper, upper_margin, lower, lower_margin = self.activation
 
-        # update Jacobian: rotation about Z
+        upper_thresh = upper - upper_margin
+        lower_thresh = lower + lower_margin
+
         joint_offset = 2  # if base is [0,1] and arm starts at index 2
         self.J = np.zeros((1, robot.getDOF()))
         self.J[0, joint_offset + self.joint] = 1  # activate jacobian for selected joint
 
+        self.error_norm.append(orientation)
+        self.debug_log.append([orientation.item(), self.a])
 
-        # deactivate if moved away from limits
-        if self.a == 1 and orientation >= lower + lower_margin:
+        pos = orientation.item()
+
+        # Deactivation
+        if self.a == 1 and pos >= lower_thresh:
+            msg = f"[Joint {self.joint}] DEACTIVATE LOWER at {pos:.4f}, threshold = {lower_thresh:.4f}"
+            rospy.loginfo(f"{YELLOW}{msg}{RESET}")
+            self.log_event("DEACTIVATE_LOWER", pos, lower_thresh, self.a)
             self.a = 0
             self.active = False
             self.err[0, 0] = 0.0
 
-        if self.a == -1 and orientation <= upper - upper_margin:
+        elif self.a == -1 and pos <= upper_thresh:
+            msg = f"[Joint {self.joint}] DEACTIVATE UPPER at {pos:.4f}, threshold = {upper_thresh:.4f}"
+            rospy.loginfo(f"{YELLOW}{msg}{RESET}")
+            self.log_event("DEACTIVATE_UPPER", pos, upper_thresh, self.a)
             self.a = 0
             self.active = False
             self.err[0, 0] = 0.0
 
-        # activate lower limit
-        if self.a == 0 and orientation <= lower + lower_margin:
+        # Activation
+        elif self.a == 0 and pos <= lower_thresh:
+            msg = f"[Joint {self.joint}] ACTIVATE LOWER at {pos:.4f}, threshold = {lower_thresh:.4f}"
+            rospy.loginfo(f"{RED}{msg}{RESET}")
+            self.log_event("ACTIVATE_LOWER", pos, lower_thresh, self.a)
             self.a = 1
             self.active = True
             self.err[0, 0] = 1.0
 
-        # activate upper limit
-        if self.a == 0 and orientation >= upper - upper_margin:
+        elif self.a == 0 and pos >= upper_thresh:
+            msg = f"[Joint {self.joint}] ACTIVATE UPPER at {pos:.4f}, threshold = {upper_thresh:.4f}"
+            rospy.loginfo(f"{RED}{msg}{RESET}")
+            self.log_event("ACTIVATE_UPPER", pos, upper_thresh, self.a)
             self.a = -1
             self.active = True
             self.err[0, 0] = -1.0
+
+        # Always show state
+        msg = f"[Joint {self.joint}] Position = {pos:.4f}, Activation = {self.a}"
+        rospy.loginfo(f"{GREEN}{msg}{RESET}")
+        self.log_event("POSITION", pos, None, self.a)

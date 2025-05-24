@@ -6,7 +6,7 @@ from mobilemanipulator import MobileManipulator
 from subtasks import *
 
 class MoveToHome(py_trees.behaviour.Behaviour):
-    def __init__(self, name, goals = [np.array([0.3272562135696976, -0.002613269784558674, -0.282578729362354])]):
+    def __init__(self, name, goals = [np.array([0.272562135696976, -0.002613269784558674, -0.282578729362354])]):
         super().__init__(name)
         # self.goals = [np.array([0.30, 0, -0.20])]  # ensure it's a list of arrays
         self.goals = goals # [np.array([0.3272562135696976, -0.002613269784558674, -0.282578729362354])]
@@ -19,17 +19,14 @@ class MoveToHome(py_trees.behaviour.Behaviour):
         goal = self.goals[self.current_idx].reshape(3, 1)
         # self.tasks = [Position3D("EE Position", goal, self.robot, link=6)]
         self.tasks = [
-            JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
-            JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
-            # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 0),
-            # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 1),
-            # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 2),
-            # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 3),
+            JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.05, -0.0, 0.05]), 0),
+            JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0, 0.05, -0.785398, 0.05]), 1),
+            JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0, 0.05, -0.785398, 0.05]), 2),
+            JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.05, -0.0, 0.05]), 3),
             Position3D("EE Position", goal, self.robot, link=6)] 
         self.tp = TaskPriority(robot=self.robot, goals=self.goals, tasks=self.tasks,\
                                tolerance=self.tolerance, use_timer=False, \
-                               weight=[100000000.0, 100000000.0, 1.0, 1.0, 1.0, 1.0]
-
+                               weight=[100000000.0, 100000000.0, 1.0, 1.0, 1.0, 1.0], caller="MoveToHome"
                               )
         return True
     
@@ -57,4 +54,9 @@ class MoveToHome(py_trees.behaviour.Behaviour):
             return py_trees.common.Status.SUCCESS
         else:
             return py_trees.common.Status.RUNNING
+        
+    def terminate(self, new_status):
+        if new_status == py_trees.common.Status.SUCCESS:
+            self.tp.save_error_log("MoveToHome")
+
 

@@ -79,9 +79,8 @@ class MoveToBack(py_trees.behaviour.Behaviour):
             tasks=self.tasks,
             tolerance=self.tolerance,
             use_timer=False,
-            weight=[1000000, 1000000, 1, 1, 1, 1]
-        )
-
+            weight=[1000000, 1000000, 1, 1, 1, 1],caller="MoveBack"
+        ) 
         rospy.loginfo(f"[MoveToBack] Target pose: {goal.flatten().tolist()}")
         rospy.loginfo("[MoveToBack] TaskPriority initialized")
         return True
@@ -114,7 +113,9 @@ class MoveToBack(py_trees.behaviour.Behaviour):
         else:
             return py_trees.common.Status.RUNNING
 
-
+    def terminate(self, new_status):
+        if new_status == py_trees.common.Status.SUCCESS:
+            self.tp.save_error_log("MoveToBack")
 
 # import rospy
 # import numpy as np

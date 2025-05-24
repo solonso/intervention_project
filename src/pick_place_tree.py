@@ -133,7 +133,7 @@ if __name__ == "__main__":
     # Create pick behaviors.
     # init_map = Explore("Scan")
     # scan = Explore("Scan")
-    home = MoveToHome("Home", goals = [np.array([0.3272562135696976, -0.002613269784558674, -0.282578729362354])])
+    home = MoveToHome("Home", goals = [np.array([0.2672562135696976, -0.002613269784558674, -0.282578729362354])])
     home_arm = MoveToHome("HomeArm", [np.array([0.2267455111029498, 0.015836483246103858, -0.2822840067648479])])
     # moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.05)
 

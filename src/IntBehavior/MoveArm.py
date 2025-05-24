@@ -44,7 +44,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
         self.tasks = [Position3D("Approach", approach_goal, self.robot, link=6)]
         self.tp = TaskPriority(robot=self.robot, goals=[approach_goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,
-                               weight=[100000, 100000, 1, 1, 1, 1])
+                               weight=[100000, 100000, 1, 1, 1, 1],caller="MoveArm")
         self.logger.info("[MoveArm] TaskPriority initialized for approach.")
 
 
@@ -77,10 +77,11 @@ class MoveArm(py_trees.behaviour.Behaviour):
                 # lift_goal[2, 0] += self.z_offset + self.z_lift
                 lift_goal[2, 0] -= self.z_offset
                 lift_goal[2, 0] -= self.z_lift
-                self.tasks = [Position3D("Lift", lift_goal, self.robot, link=6)]
+                self.tasks = [
+                    Position3D("Lift", lift_goal, self.robot, link=6)]
                 self.tp = TaskPriority(robot=self.robot, goals=[lift_goal], tasks=self.tasks,
                                        tolerance=self.tolerance, use_timer=False,
-                                       weight=[100000, 100000, 1, 1, 1, 1])
+                                       weight=[100000, 100000, 1, 1, 1, 1],caller="MoveArm")
                 self.phase = "lift"
                 rospy.loginfo("[MoveArm] Switching to lift phase.")
                 return py_trees.common.Status.RUNNING
@@ -106,7 +107,10 @@ class MoveArm(py_trees.behaviour.Behaviour):
 
 
         return py_trees.common.Status.RUNNING
-
+    
+    def terminate(self, new_status):
+        if new_status == py_trees.common.Status.SUCCESS:
+            self.tp.save_error_log("MoveArm")
 
     # def update(self):
     #     if self.tp is None:
