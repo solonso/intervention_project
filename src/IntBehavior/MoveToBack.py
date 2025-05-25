@@ -63,14 +63,18 @@ class MoveToBack(py_trees.behaviour.Behaviour):
         # goal = back_pos.reshape(3, 1)
 
         self.tasks = [
-            JointPosition("Joint 1 Position", np.array([-0.5]), self.robot, joint=1),
-            JointPosition("Joint 2 Position", np.array([-0.5]), self.robot, joint=2),
+            # JointPosition("Joint 1 Position", np.array([-0.5]), self.robot, joint=1),
+            # JointPosition("Joint 2 Position", np.array([-0.5]), self.robot, joint=2),
             # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 0),
             # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 1),
             # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 2),
             # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 3),
             
-            Position3D("BackEE", goal, self.robot, link=6)
+            JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 0),
+            JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
+            JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.001, -0.60, 0.001]), 2),
+            JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
+            Position3D("EE Position", goal, self.robot, link=6)
         ]
 
         self.tp = TaskPriority(
@@ -93,9 +97,12 @@ class MoveToBack(py_trees.behaviour.Behaviour):
 
         dq, err_norm = self.tp.run_control_step()
         self.tp.send_velocity(dq)
+
+        
         rospy.loginfo(f"[MoveToBack] err_norm: {err_norm:.4f}")
 
-        if err_norm < self.tolerance+1.8:
+        # if err_norm < self.tolerance+1.8:
+        if err_norm < self.tolerance:
             self.blackboard.aruco_goal = []
             self.blackboard.goal = []
             rospy.loginfo("[MoveToBack] Reached back goal. Blackboard cleared.")

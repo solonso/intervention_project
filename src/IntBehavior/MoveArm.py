@@ -7,13 +7,14 @@ from mobilemanipulator import MobileManipulator
 from subtasks import *
 
 class MoveArm(py_trees.behaviour.Behaviour):
-    def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03, goal_key="aruco_goal"):
+    def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03, goal = np.array([0.2672562135696976, -0.002613269784558674, -0.282578729362354]), goal_key="aruco_goal"):
         super().__init__(name)
         self.tolerance = 0.01
         self.z_offset = z_offset       # approach offset
         self.z_lift = z_lift           # lift offset after suction
         self.suction_on = suction_on
         self.goal_key = goal_key
+        self.goals = goal
 
         self.robot = MobileManipulator()
         self.tp = None
@@ -30,7 +31,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
 
         try:
             # For Pick-Up Object task
-            goal = np.array([0.2672562135696976, -0.002613269784558674, -0.282578729362354]) 
+            goal = self.goals #np.array([0.2672562135696976, -0.002613269784558674, -0.282578729362354]) 
             #For Aruco
             #goal = np.array(getattr(self.blackboard, self.goal_key))
             if goal.size != 3:
@@ -46,7 +47,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
 
         self.tasks = [
             # For Pick-Up object task
-            JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 0),
+            JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.005, -1.5708, 0.005]), 0),
             JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 1),
             JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 2),
             JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),

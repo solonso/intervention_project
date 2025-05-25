@@ -10,6 +10,18 @@ Home [fillcolor=gray, fontcolor=black, fontsize=9, label=Home, shape=ellipse, st
 RetryUntilSuccess -> Home;
 "RetryUntilSuccess*" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess*", shape=ellipse, style=filled];
 Root -> "RetryUntilSuccess*";
-MoveArm [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveArm, shape=ellipse, style=filled];
-"RetryUntilSuccess*" -> MoveArm;
+PickObject [fillcolor=gray, fontcolor=black, fontsize=9, label=PickObject, shape=ellipse, style=filled];
+"RetryUntilSuccess*" -> PickObject;
+"RetryUntilSuccess**" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess**", shape=ellipse, style=filled];
+Root -> "RetryUntilSuccess**";
+MoveToDrop [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveToDrop, shape=ellipse, style=filled];
+"RetryUntilSuccess**" -> MoveToDrop;
+"RetryUntilSuccess***" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess***", shape=ellipse, style=filled];
+Root -> "RetryUntilSuccess***";
+DropObject [fillcolor=gray, fontcolor=black, fontsize=9, label=DropObject, shape=ellipse, style=filled];
+"RetryUntilSuccess***" -> DropObject;
+"RetryUntilSuccess****" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess****", shape=ellipse, style=filled];
+Root -> "RetryUntilSuccess****";
+HomeArm [fillcolor=gray, fontcolor=black, fontsize=9, label=HomeArm, shape=ellipse, style=filled];
+"RetryUntilSuccess****" -> HomeArm;
 }

@@ -21,15 +21,15 @@ class MoveToHome(py_trees.behaviour.Behaviour):
     def setup(self):
         goal = self.goals[self.current_idx].reshape(3, 1)
         self.tasks = [
-            JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 0),
-            JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.005, -1.5708, 0.005]), 1),
-            JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.005, -1.5708, 0.005]), 2),
-            JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),
+            # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 0),
+            # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.005, -1.5708, 0.005]), 1),
+            # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.005, -1.5708, 0.005]), 2),
+            # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),
 
-            # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.05, -0.0, 0.05]), 0),
-            # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0, 0.05, -0.785398, 0.05]), 1),
-            # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0, 0.05, -0.785398, 0.05]), 2),
-            # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.05, -0.0, 0.05]), 3),
+            JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 0),
+            JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
+            JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.001, -0.60, 0.001]), 2),
+            JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
 
             # JointPosition("Joint 1 Position", np.array([-0.5]), self.robot, joint=1),
             # JointPosition("Joint 2 Position", np.array([-0.5]), self.robot, joint=2),
