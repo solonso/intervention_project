@@ -77,9 +77,9 @@ from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Odometry
 
 # === Paths ===
-bag_path = "/home/chibuzo/rosbags/tp_logs.bag"
-log_csv_path = "/home/chibuzo/catkin_ws/src/intervention_project/error_logs/tp_error_log.csv"
-limit_csv_path = "/home/chibuzo/catkin_ws/src/intervention_project/error_logs/tp_task_limits.csv"
+bag_path = "/home/mfa/rosbags/tp_logs.bag"
+log_csv_path = "/home/mfa/catkin_ws/src/intervention_project/error_logs/tp_error_log.csv"
+limit_csv_path = "/home/mfa/catkin_ws/src/intervention_project/error_logs/tp_task_limits.csv"
 
 # === Load bag ===
 bag = rosbag.Bag(bag_path)

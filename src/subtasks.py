@@ -10,7 +10,7 @@ RED = '\033[91m'
 GREEN = '\033[92m'
 RESET = '\033[0m'
 
-log_path = Path("/home/chibuzo/catkin_ws/src/intervention_project/joint_print_log.csv")
+log_path = Path("/home/mfa/catkin_ws/src/intervention_project/joint_print_log.csv")
 if not log_path.exists():
     with open(log_path, mode='w', newline='') as f:
         writer = csv.writer(f)
@@ -146,7 +146,7 @@ class JointLimits(Task):
         return self.active
 
     def log_event(self, event, position, threshold, activation):
-        with open("/home/chibuzo/catkin_ws/src/intervention_project/joint_print_log.csv", mode='a', newline='') as f:
+        with open("/home/mfa/catkin_ws/src/intervention_project/joint_print_log.csv", mode='a', newline='') as f:
             writer = csv.writer(f)
             writer.writerow([self.joint, event, f"{position:.4f}", f"{threshold:.4f}" if threshold is not None else "", activation])
 

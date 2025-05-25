@@ -4,7 +4,7 @@
     <arg name="simulation_data" default="$(find intervention_project)/resources"/>
     <arg name="scenario_description" default="$(find intervention_project)/scenarios/swiftpro_basic.scn"/>
     <arg name="simulation_rate" default="1000.0"/>
-    <arg name="graphics_resolution" default="1200 800"/>
+    <arg name="graphics_resolution" default="z00 800"/>
     <arg name="graphics_quality" default="high"/>
 
 

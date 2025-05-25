@@ -35,7 +35,7 @@
       type="record"
       output="screen"
       launch-prefix="bash -c 'sleep 5; exec $0 $@'"
-      args="-O /home/chibuzo/rosbags/tp_logs.bag \
+      args="-O /home/mfa/rosbags/tp_logs.bag \
             /tp/task_errors \
             /tp/joint_velocities \
             /pose_EE \
