@@ -63,16 +63,22 @@ class MoveToBack(py_trees.behaviour.Behaviour):
         # goal = back_pos.reshape(3, 1)
 
         self.tasks = [
-            JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
-            JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
-            JointLimits("J1", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 1),
-            JointLimits("J2", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 2),
-            JointLimits("J3", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 3),
-            JointLimits("J4", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 4),
-            JointLimits("J5", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 5),
-            JointLimits("J6", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 6),
             
-            Position3D("BackEE", goal, self.robot, link=6)
+            # JointLimits("J1", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 1),
+            # JointLimits("J2", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 2),
+            # JointLimits("J3", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 3),
+            # JointLimits("J4", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 4),
+            # JointLimits("J5", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 5),
+            # JointLimits("J6", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 6),
+            
+            # Position3D("BackEE", goal, self.robot, link=6)
+            JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 0),
+            JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
+            JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.60, 0.001]), 2),
+            JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
+            JointPosition("Joint 2 Position", np.array([-0.5]), self.robot, joint=1),
+            JointPosition("Joint 3 Position", np.array([-0.5]), self.robot, joint=2),
+            Position3D("EE Position", goal, self.robot, link=6)
         ]
 
         self.tp = TaskPriority(
@@ -81,7 +87,7 @@ class MoveToBack(py_trees.behaviour.Behaviour):
             tasks=self.tasks,
             tolerance=self.tolerance,
             use_timer=False,
-            weight=[1000000, 1000000, 1, 1, 1, 1]
+            weight=[1000000, 1000000, 1, 1, 1, 1], caller="MoveBack"
         )
 
         rospy.loginfo(f"[MoveToBack] Target pose: {goal.flatten().tolist()}")
@@ -116,7 +122,9 @@ class MoveToBack(py_trees.behaviour.Behaviour):
         else:
             return py_trees.common.Status.RUNNING
 
-
+    def terminate(self, new_status):
+        if new_status == py_trees.common.Status.SUCCESS:
+            self.tp.save_error_log("MoveToBack")
 
 # import rospy
 # import numpy as np

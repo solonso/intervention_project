@@ -29,15 +29,15 @@ class MoveBase(py_trees.behaviour.Behaviour):
                 if val.size == 3:
                     self.goal = val.reshape(3, 1)
                     # Save drop goal to blackboard
-                    if self.name == "MoveBase2":
+                    if self.name == "MoveToDropLocation":
                         try:
                             from py_trees.blackboard import Client
                             drop_bb = Client(name="DropGoalWriter")
                             drop_bb.register_key("drop_goal", access=py_trees.common.Access.WRITE)
                             drop_bb.drop_goal = val.tolist()
-                            rospy.loginfo(f"[MoveBase2] Saved drop_goal: {drop_bb.drop_goal}")
+                            rospy.loginfo(f"[MoveToDropLocation] Saved drop_goal: {drop_bb.drop_goal}")
                         except Exception as e:
-                            rospy.logwarn(f"[MoveBase2] Could not save drop_goal: {e}")
+                            rospy.logwarn(f"[MoveToDropLocation] Could not save drop_goal: {e}")
 
                     self.logger.info(f"[MoveBase] Using {key}: {val}")
                     break
@@ -51,49 +51,14 @@ class MoveBase(py_trees.behaviour.Behaviour):
         self.tasks = [
             # JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
             # JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
-            JointLimits(
-                "Joint 1 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                1
-            ),
-
-            JointLimits(
-                "Joint 2 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                2
-            ),
-            JointLimits(
-                "Joint 3 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                3
-            ),
-
-            JointLimits(
-                "Joint 4 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                4
-            ),
-            JointLimits(
-                "Joint 5 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                5
-            ),
-
-            JointLimits(
-                "Joint 6 limit",
-                np.array([[0.0]]),
-                np.array([0.5, 0.05, -0.5, 0.05]),
-                6
-            ),
+            JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 0),
+            JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
+            JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.001, -0.60, 0.001]), 2),
+            JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
             Position3D("EE Position", self.goal, self.robot, link=6)]
         self.tp = TaskPriority(robot=self.robot, goals=[self.goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,
-                               weight=[100, 100, 1000, 1000, 1000, 1000])
+                               weight=[100, 100, 1000, 1000, 1000, 1000], caller="MoveBase")
         self.logger.info("[MoveBase] TaskPriority initialized.")
 
     def update(self):
@@ -109,7 +74,9 @@ class MoveBase(py_trees.behaviour.Behaviour):
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.RUNNING
 
-
+    def terminate(self, new_status):
+        if new_status == py_trees.common.Status.SUCCESS:
+            self.tp.save_error_log("MoveBase")
 
 # import numpy as np
 # import py_trees

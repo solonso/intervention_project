@@ -17,9 +17,11 @@ from visualization_msgs.msg import Marker, MarkerArray
 from geometry_msgs.msg import Point, Quaternion
 import numpy as np 
 import rospkg
+import os
+from scipy.spatial.transform import Rotation as R
 
 class TaskPriority:
-    def __init__(self,robot, goals,tasks,tolerance,weight,use_timer=True):
+    def __init__(self,robot, goals,tasks,tolerance,weight,caller,use_timer=True):
         self.state= np.zeros(3).reshape(3,1)
         self.robot = robot
         # self.q = np.zeros(self.robot.getDOF())
@@ -27,13 +29,6 @@ class TaskPriority:
         self.wheel_radius = 0.035
         self.wheel_base = 0.23
         self.goals = None
-        # self.goals = [
-        #             # np.array([0.3, 0.0, -0.25]),
-        #             np.array([0.30, -0.1, -0.1]),
-        #             np.array([0.20, -0.1, -0.2]),
-        #             np.array([0.35, -0.1, -0.15]),
-        #             # np.array([2.023679308731907, 0.0006081776229313468, -0.25])
-        #     ]
         self.goals = goals
         self.tolerance = tolerance
         self.tasks = tasks
@@ -41,9 +36,21 @@ class TaskPriority:
         self.goal_idx = 0
         self.wait_counter = 0
         self.goal_wait_steps = 150
-        self.error_log = [] 
+        # self.error_log = [] 
         self.last_time = rospy.Time.now() 
-        # rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
+        self.caller= caller
+        rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
+
+        ####For time based goal switching
+        self.goal_duration = rospy.Duration(10.0)  # time to stay at each goal (in seconds)
+        self.goal_start_time = rospy.Time.now()
+
+        ### error log ###
+        self.error_log = []
+        self.tasks_log = None  # placeholder
+        self.task_names = None # placeholder
+        self.task_limits = None  # placeholder for dynamic joint limits
+
 
         self.joint_state_topic = rospy.get_param("~joint_state_topic", "/turtlebot/joint_states")
         self.velocity_command_topic = rospy.get_param("~velocity_command_topic", "/turtlebot/swiftpro/joint_velocity_controller/command")
@@ -56,6 +63,11 @@ class TaskPriority:
         self.vel_pub = rospy.Publisher(self.velocity_command_topic, Float64MultiArray, queue_size=10)
         self.wheel_pub = rospy.Publisher("/turtlebot/kobuki/commands/wheel_velocities", Float64MultiArray, queue_size=10)
 
+        #for rosbag
+        self.error_pub = rospy.Publisher("tp/task_errors", Float64MultiArray, queue_size=10)
+        self.dq_pub = rospy.Publisher("tp/joint_velocities", Float64MultiArray, queue_size=10)
+
+
 
         self.pose_EE_pub = rospy.Publisher('pose_EE', PoseStamped, queue_size=10)
         # self.goal_pub = rospy.Publisher('goal', PoseStamped, queue_size=10)
@@ -65,7 +77,84 @@ class TaskPriority:
         self.visualizer = rospy.Publisher("/vis_goal_n_pose",Float64MultiArray,queue_size=1)
        
         self.marker_pub = rospy.Publisher('visualization_marker_array', MarkerArray, queue_size=10)
+    
+
+    # def save_error_log(self,caller="tp_manipulator"):
+    #     if self.tasks_log is None:
+    #         rospy.logwarn("No task log data to save.")
+    #         return
+
+    #     # Flatten nested arrays to scalars
+    #     clean_logs = []
+    #     for log in self.tasks_log:
+    #         # cleaned = [float(np.asscalar(np.array(x))) if isinstance(x, (list, np.ndarray)) else float(x) for x in log]
+    #         cleaned = [float(np.array(x).item()) if isinstance(x, (list, np.ndarray)) else float(x) for x in log]
+
+    #         clean_logs.append(cleaned)
+
+    #     max_len = max(len(log) for log in clean_logs)
+    #     padded_logs = [log + [0.0] * (max_len - len(log)) for log in clean_logs]
+
+    #     tasks_array = np.array(padded_logs).T 
+    #     header = ",".join(self.task_names)
+
+    #     np.savetxt(f"{self.caller}_error_log.csv",
+    #             tasks_array,
+    #             delimiter=",",
+    #             header=header,
+    #             comments='')
         
+    #     if self.task_limits is not None:
+    #         np.savetxt("task_limits.csv",
+    #                 np.array(self.task_limits),
+    #                 delimiter=",",
+    #                 header="upper,upper_activation,lower,lower_activation",
+    #                 comments='')
+
+
+    #     rospy.loginfo(f"Saved error norm log to {self.caller}_error_log.csv")
+    def save_error_log(self, caller="tp"):
+        if self.tasks_log is None:
+            rospy.logwarn("No task log data to save.")
+            return
+
+        # Ensure the error_log directory exists
+        log_dir = "error_logs"
+        if not os.path.exists(log_dir):
+            os.makedirs(log_dir)
+
+        # Flatten nested arrays to scalars
+        clean_logs = []
+        for log in self.tasks_log:
+            cleaned = [float(np.array(x).item()) if isinstance(x, (list, np.ndarray)) else float(x) for x in log]
+            clean_logs.append(cleaned)
+
+        max_len = max(len(log) for log in clean_logs)
+        padded_logs = [log + [0.0] * (max_len - len(log)) for log in clean_logs]
+        tasks_array = np.array(padded_logs).T 
+        header = ",".join(self.task_names)
+
+        error_log_path = os.path.join(log_dir, f"{caller}_error_log.csv")
+        np.savetxt(
+            error_log_path,
+            tasks_array,
+            delimiter=",",
+            header=header,
+            comments=''
+        )
+
+        if self.task_limits is not None:
+            limits_log_path = os.path.join(log_dir, f"{caller}_task_limits.csv")
+            np.savetxt(
+                limits_log_path,
+                np.array(self.task_limits),
+                delimiter=",",
+                header="upper,upper_activation,lower,lower_activation",
+                comments=''
+            )
+
+        rospy.loginfo(f"Saved error norm log to {error_log_path}")
+
     def create_sphere_marker(self,frame_id, ns, marker_id, transform, scale=0.05, color=(0.0, 0.5, 1.0, 1.0)):
         """
         Create a SPHERE marker at the origin of the given transform.
@@ -139,26 +228,66 @@ class TaskPriority:
                 J = task.getJacobian()
                 err = task.getError()
                 J_bar = J @ P
-                # J_DLS = DLS(J_bar, 0.1)
-                # W = [1, 1, 1, 1, 1, 1]
-                # W = np.diag([1000.0, 1000.0, 1.0, 1.0, 1.0, 1.0])
-                # J_DLS = DLS_weighted(J_bar, 0.01, W)
-                # W = [100000000.0, 100000000.0, 1.0, 1.0, 1.0, 1.0]
-                # W = [1.0, 1.0, 1000.0, 1000.0, 1000.0, 1000.0]
                 J_DLS = W_DLS(J_bar, 0.01,self.weights)
                 J_pinv = np.linalg.pinv(J_bar)
                 dq += J_DLS @ (err - J @ dq)
                 P -= J_pinv @ J_bar
 
-        dq *= 0.2 #np.clip(dq, -0.3, 0.3)
-        if not hasattr(self, 'tasks_log'):
+        dq *= 0.2 
+
+        ######
+        if self.tasks_log is None:
             self.tasks_log = [[] for _ in range(len(tasks))]
+            self.task_names = [task.name for task in tasks]
+        
+        #####
+        if self.task_limits is None:
+            self.task_limits = []
+            for task in tasks:
+                if isinstance(task, JointLimits):
+                    self.task_limits.append(task.activation.tolist())  # [0.5, 0.05, -0.5, 0.05]
+                # else:
+                #     self.task_limits.append([None, None, None, None])
 
         for i, task in enumerate(tasks):
-            if len(task.error_norm) > 0:
-                self.tasks_log[i].append(task.error_norm[-1])
+            if isinstance(task, JointLimits):
+                if len(task.debug_log) > 0:
+                    val = task.debug_log[-1][0]  # log the joint position
+                    self.tasks_log[i].append(val)
+                else:
+                    self.tasks_log[i].append(0.0)
             else:
-                self.tasks_log[i].append(0.0)
+                if len(task.error_norm) > 0:
+                    val = task.error_norm[-1]
+                    if isinstance(val, (list, np.ndarray)):
+                        val = float(np.linalg.norm(val))  # make scalar
+                    self.tasks_log[i].append(val)
+                else:
+                    self.tasks_log[i].append(0.0)
+        
+        ###for rosbag
+        # err_msg = Float64MultiArray()
+        # err_msg.data = [float(np.linalg.norm(task.getError())) if not isinstance(task, JointLimits) else task.debug_log[-1][0] for task in self.tasks]
+        # self.error_pub.publish(err_msg)
+
+        msg_values = []
+        for task in self.tasks:
+            if isinstance(task, JointLimits):
+                val = task.debug_log[-1][0] if task.debug_log else 0.0
+            else:
+                err = task.getError()
+                val = float(np.linalg.norm(err)) if err is not None else 0.0
+            msg_values.append(val)
+
+        err_msg = Float64MultiArray(data=msg_values)
+        self.error_pub.publish(err_msg)
+
+        dq_msg = Float64MultiArray()
+        dq_msg.data = dq.flatten().tolist()
+        self.dq_pub.publish(dq_msg)
+        rospy.loginfo_throttle(2.0, f"[TP] Publishing dq: {dq_msg.data}")
+
+
 
         return dq.reshape(self.robot.getDOF(), 1)
     
@@ -184,45 +313,11 @@ class TaskPriority:
             
             return
         current_goal = self.goals[self.goal_idx].reshape(3, 1)
-        # for i, task in enumerate(self.tasks):
-            # current_goal = self.goals[i][self.goal_idx[i]].reshape(3, 1)
-            # task.setDesired(self.goals[self.goal_idx].reshape(3, 1))  
-        # tasks = [
-            #[upper_limit, upper_activation, lower_limit, lower_activation]
-            # JointLimits(
-            #     "Joint 1 limit",
-            #     np.array([[0.0]]),
-            #     np.array([0.5, 0.05, -0.5, 0.05]),
-            #     1
-            # ),
 
-            # JointLimits(
-            #     "Joint 2 limit",
-            #     np.array([[0.0]]),
-            #     np.array([0.5, 0.05, -0.5, 0.05]),
-            #     2
-            # ),
-
-            # JointLimits(
-            #     "Joint 3 limit",
-            #     np.array([[0.0]]),
-            #     np.array([0.5, 0.05, -0.5, 0.05]),
-            #     3
-            # ),
-
-            # JointLimits(
-            #     "Joint 4 limit",
-            #     np.array([[0.0]]),
-            #     np.array([0.5, 0.05, -0.5, 0.05]),
-            #     4
-            # ),
-
-
-            # Position3D("EE Position", current_goal, self.robot, link=6),
-            # Orientation3D("end effector orientation", np.array([0]), self.robot, link=4), 
-            # Configuration3D("joint configuration", current_goal, self.robot, link=4),
-            # JointPosition("Joint 1 position", np.array([0]).reshape(1,1), self.robot, joint=0)  # Ensure shape (1,1)
-        # ]
+        # Update the task's goal dynamically
+        for task in self.tasks:
+            if isinstance(task, Position3D):
+                task.sigma_d = current_goal
 
         now = rospy.Time.now()
         dt = (now - self.last_time).to_sec()
@@ -241,6 +336,25 @@ class TaskPriority:
         goal = current_goal.flatten() 
         T_flat = T.flatten()
         msg = Float64MultiArray(data=np.concatenate((goal, T_flat)).tolist())
+
+        # for ee position
+        ee_pose = PoseStamped()
+        ee_pose.header.stamp = rospy.Time.now()
+        ee_pose.header.frame_id = 'world_ned'
+
+        ee_pose.pose.position.x = T[0, 3]
+        ee_pose.pose.position.y = T[1, 3]
+        ee_pose.pose.position.z = T[2, 3]
+
+        rot = R.from_matrix(T[:3, :3])
+        quat = rot.as_quat()
+
+        ee_pose.pose.orientation.x = quat[0]
+        ee_pose.pose.orientation.y = quat[1]
+        ee_pose.pose.orientation.z = quat[2]
+        ee_pose.pose.orientation.w = quat[3]
+
+        self.pose_EE_pub.publish(ee_pose)
 
         transforms = self.robot.getTransforms()
         m_arr = MarkerArray()
@@ -272,14 +386,19 @@ class TaskPriority:
         ### error log ###
         self.error_log.append(err_norm)
  
-        if err_norm < 0.01:
-            self.wait_counter += 1
-            if self.wait_counter > self.goal_wait_steps:
-                self.goal_idx = (self.goal_idx + 1) % len(self.goals)
-                self.wait_counter = 0
+        # if err_norm < 0.01:
+        #     self.wait_counter += 1
+        #     if self.wait_counter > self.goal_wait_steps:
+        #         self.goal_idx = (self.goal_idx + 1) % len(self.goals)
+        #         self.wait_counter = 0
                 
-        else:
-            self.wait_counter = 0
+        # else:
+        #     self.wait_counter = 0
+
+        elapsed_time = rospy.Time.now() - self.goal_start_time
+        if elapsed_time > self.goal_duration:
+            self.goal_idx = (self.goal_idx + 1) % len(self.goals)
+            self.goal_start_time = rospy.Time.now()
 
         # msg = Float64MultiArray()
         # msg.data = dq.flatten().tolist()
@@ -315,6 +434,25 @@ class TaskPriority:
         T_flat = T.flatten()
         msg = Float64MultiArray(data=np.concatenate((goal, T_flat)).tolist())
 
+        #for EE Position
+        ee_pose = PoseStamped()
+        ee_pose.header.stamp = rospy.Time.now()
+        ee_pose.header.frame_id = 'world_ned'
+
+        ee_pose.pose.position.x = T[0, 3]
+        ee_pose.pose.position.y = T[1, 3]
+        ee_pose.pose.position.z = T[2, 3]
+
+        rot = R.from_matrix(T[:3, :3])
+        quat = rot.as_quat()
+
+        ee_pose.pose.orientation.x = quat[0]
+        ee_pose.pose.orientation.y = quat[1]
+        ee_pose.pose.orientation.z = quat[2]
+        ee_pose.pose.orientation.w = quat[3]
+
+        self.pose_EE_pub.publish(ee_pose)
+
         transforms = self.robot.getTransforms()
         m_arr = MarkerArray()
         for idx, T in enumerate(transforms):
@@ -349,22 +487,26 @@ class TaskPriority:
 
 def main():
     rospy.init_node('task_priority_node', anonymous=True)
-    goals = [ np.array([0.30, 0, -0.20])
-                # np.array([0.30, -0.1, -0.1]),
-                # np.array([0.20, -0.1, -0.2]),
-                # np.array([0.35, -0.1, -0.15])
+    goals = [np.array([0.3272562135696976, -0.002613269784558674, -0.282578729362354]),
+            np.array([0.2267455111029498, 0.015836483246103858, -0.3822840067648479]),
+            np.array([-0.2267455111029498, -0.015836483246103858, -0.3822840067648479]),
+            np.array([-0.4267455111029498, -1.015836483246103858, 0.3822840067648479])
         ]
     
     robot = MobileManipulator()
     # Dummy tasks (replace with real ones)
     tasks = [
+        JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.0, 0.05]), 0),
+        JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.0, 0.05]), 1),
+        JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.0, 0.05]), 2),
+        JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.0, 0.05]), 3),
         Position3D("EE Position", goals[0].reshape(3, 1), robot, link=6),  # Ensure robot gets assigned later
             ]
 
     # TaskPriority(robot=robot, goals=goals, tasks=tasks, tolerance=0.01)
 
     #test
-    TaskPriority(robot=robot, goals=goals, tasks=tasks, tolerance=0.01, weight=[100000000.0, 100000000.0, 1.0, 1.0, 1.0, 1.0], use_timer=True)
+    TaskPriority(robot=robot, goals=goals, tasks=tasks, tolerance=0.01, weight=[100000000.0, 100000000.0, 1.0, 1.0, 1.0, 1.0],caller="tp", use_timer=True)
  
     rospy.spin()
     # rospy.Timer(rospy.Duration(0.05), controller.control_loop) 

@@ -41,10 +41,15 @@ class MoveArm(py_trees.behaviour.Behaviour):
         approach_goal = self.goal.copy()
         approach_goal[2, 0] += self.z_offset
 
-        self.tasks = [Position3D("Approach", approach_goal, self.robot, link=6)]
+        self.tasks = [
+                JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.005, -1.5708, 0.005]), 0),
+                JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 1),
+                JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 2),
+                JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),
+                Position3D("Approach", approach_goal, self.robot, link=6)]
         self.tp = TaskPriority(robot=self.robot, goals=[approach_goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,
-                               weight=[100000, 100000, 1, 1, 1, 1])
+                               weight=[100000, 100000, 1, 1, 1, 1], caller="MoveArm")
         self.logger.info("[MoveArm] TaskPriority initialized for approach.")
 
 
@@ -77,10 +82,16 @@ class MoveArm(py_trees.behaviour.Behaviour):
                 # lift_goal[2, 0] += self.z_offset + self.z_lift
                 lift_goal[2, 0] -= self.z_offset
                 lift_goal[2, 0] -= self.z_lift
-                self.tasks = [Position3D("Lift", lift_goal, self.robot, link=6)]
+                self.tasks = [
+                    JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.005, -1.5708, 0.005]), 0),
+                    JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 1),
+                    JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 2),
+                    JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),
+                    Position3D("EE Position", lift_goal, self.robot, link=6)]
+                    # Position3D("Lift", lift_goal, self.robot, link=6)]
                 self.tp = TaskPriority(robot=self.robot, goals=[lift_goal], tasks=self.tasks,
                                        tolerance=self.tolerance, use_timer=False,
-                                       weight=[100000, 100000, 1, 1, 1, 1])
+                                       weight=[100000, 100000, 1, 1, 1, 1], caller="MoveArm")
                 self.phase = "lift"
                 rospy.loginfo("[MoveArm] Switching to lift phase.")
                 return py_trees.common.Status.RUNNING
@@ -107,6 +118,9 @@ class MoveArm(py_trees.behaviour.Behaviour):
 
         return py_trees.common.Status.RUNNING
 
+    def terminate(self, new_status):
+        if new_status == py_trees.common.Status.SUCCESS:
+            self.tp.save_error_log("MoveArm")
 
     # def update(self):
     #     if self.tp is None:
