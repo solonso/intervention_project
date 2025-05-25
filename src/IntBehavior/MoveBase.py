@@ -49,13 +49,13 @@ class MoveBase(py_trees.behaviour.Behaviour):
             return
 
         self.tasks = [
-            # JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
-            # JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
+            JointPosition("Joint 1 Position", np.array([-0.5]), self.robot, joint=1),
+            JointPosition("Joint 2 Position", np.array([-0.5]), self.robot, joint=2),
             
-            # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 0),
-            # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 1),
-            # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 2),
-            # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 3),
+            # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.05, -0.0, 0.05]), 0),
+            # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0, 0.05, -0.785398, 0.05]), 1),
+            # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0, 0.05, -0.785398, 0.05]), 2),
+            # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.05, -0.0, 0.05]), 3),
 
             Position3D("EE Position", self.goal, self.robot, link=6)]
         self.tp = TaskPriority(robot=self.robot, goals=[self.goal], tasks=self.tasks,

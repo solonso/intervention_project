@@ -63,8 +63,8 @@ class MoveToBack(py_trees.behaviour.Behaviour):
         # goal = back_pos.reshape(3, 1)
 
         self.tasks = [
-            JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
-            JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
+            JointPosition("Joint 1 Position", np.array([-0.5]), self.robot, joint=1),
+            JointPosition("Joint 2 Position", np.array([-0.5]), self.robot, joint=2),
             # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 0),
             # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 1),
             # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 2),

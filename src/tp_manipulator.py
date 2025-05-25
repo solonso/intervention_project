@@ -18,6 +18,7 @@ from geometry_msgs.msg import Point, Quaternion
 import numpy as np 
 import rospkg
 import os
+from scipy.spatial.transform import Rotation as R
 
 class TaskPriority:
     def __init__(self,robot, goals,tasks,tolerance,weight,caller,use_timer=True):
@@ -38,7 +39,7 @@ class TaskPriority:
         # self.error_log = [] 
         self.last_time = rospy.Time.now() 
         self.caller= caller
-        # rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
+        rospy.on_shutdown(self.save_error_log)  # save error log on shutdown
 
         ####For time based goal switching
         self.goal_duration = rospy.Duration(10.0)  # time to stay at each goal (in seconds)
@@ -61,6 +62,11 @@ class TaskPriority:
         rospy.Subscriber("/turtlebot/kobuki/odom", Odometry, self.odom_cbk)
         self.vel_pub = rospy.Publisher(self.velocity_command_topic, Float64MultiArray, queue_size=10)
         self.wheel_pub = rospy.Publisher("/turtlebot/kobuki/commands/wheel_velocities", Float64MultiArray, queue_size=10)
+
+        #for rosbag
+        self.error_pub = rospy.Publisher("tp/task_errors", Float64MultiArray, queue_size=10)
+        self.dq_pub = rospy.Publisher("tp/joint_velocities", Float64MultiArray, queue_size=10)
+
 
 
         self.pose_EE_pub = rospy.Publisher('pose_EE', PoseStamped, queue_size=10)
@@ -258,6 +264,30 @@ class TaskPriority:
                     self.tasks_log[i].append(val)
                 else:
                     self.tasks_log[i].append(0.0)
+        
+        ###for rosbag
+        # err_msg = Float64MultiArray()
+        # err_msg.data = [float(np.linalg.norm(task.getError())) if not isinstance(task, JointLimits) else task.debug_log[-1][0] for task in self.tasks]
+        # self.error_pub.publish(err_msg)
+
+        msg_values = []
+        for task in self.tasks:
+            if isinstance(task, JointLimits):
+                val = task.debug_log[-1][0] if task.debug_log else 0.0
+            else:
+                err = task.getError()
+                val = float(np.linalg.norm(err)) if err is not None else 0.0
+            msg_values.append(val)
+
+        err_msg = Float64MultiArray(data=msg_values)
+        self.error_pub.publish(err_msg)
+
+        dq_msg = Float64MultiArray()
+        dq_msg.data = dq.flatten().tolist()
+        self.dq_pub.publish(dq_msg)
+        rospy.loginfo_throttle(2.0, f"[TP] Publishing dq: {dq_msg.data}")
+
+
 
         return dq.reshape(self.robot.getDOF(), 1)
     
@@ -306,6 +336,25 @@ class TaskPriority:
         goal = current_goal.flatten() 
         T_flat = T.flatten()
         msg = Float64MultiArray(data=np.concatenate((goal, T_flat)).tolist())
+
+        # for ee position
+        ee_pose = PoseStamped()
+        ee_pose.header.stamp = rospy.Time.now()
+        ee_pose.header.frame_id = 'world_ned'
+
+        ee_pose.pose.position.x = T[0, 3]
+        ee_pose.pose.position.y = T[1, 3]
+        ee_pose.pose.position.z = T[2, 3]
+
+        rot = R.from_matrix(T[:3, :3])
+        quat = rot.as_quat()
+
+        ee_pose.pose.orientation.x = quat[0]
+        ee_pose.pose.orientation.y = quat[1]
+        ee_pose.pose.orientation.z = quat[2]
+        ee_pose.pose.orientation.w = quat[3]
+
+        self.pose_EE_pub.publish(ee_pose)
 
         transforms = self.robot.getTransforms()
         m_arr = MarkerArray()
@@ -384,6 +433,25 @@ class TaskPriority:
         goal = np.array(self.goals).flatten() 
         T_flat = T.flatten()
         msg = Float64MultiArray(data=np.concatenate((goal, T_flat)).tolist())
+
+        #for EE Position
+        ee_pose = PoseStamped()
+        ee_pose.header.stamp = rospy.Time.now()
+        ee_pose.header.frame_id = 'world_ned'
+
+        ee_pose.pose.position.x = T[0, 3]
+        ee_pose.pose.position.y = T[1, 3]
+        ee_pose.pose.position.z = T[2, 3]
+
+        rot = R.from_matrix(T[:3, :3])
+        quat = rot.as_quat()
+
+        ee_pose.pose.orientation.x = quat[0]
+        ee_pose.pose.orientation.y = quat[1]
+        ee_pose.pose.orientation.z = quat[2]
+        ee_pose.pose.orientation.w = quat[3]
+
+        self.pose_EE_pub.publish(ee_pose)
 
         transforms = self.robot.getTransforms()
         m_arr = MarkerArray()

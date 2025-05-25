@@ -161,6 +161,7 @@ if __name__ == "__main__":
     retry_home= RetryUntilSuccess(child=home)
     retry_home_arm= RetryUntilSuccess(child=home_arm)
 
+    # moveToBack1 = MoveToBack("MoveToBack1", pos=-0.2672562135696976)
     moveToBack1 = MoveToBack("MoveToBack1", pos=-0.3272562135696976)
     moveToBack2 = MoveToBack("MoveToBack2", pos=[0.3272562135696976+0.3272562135696976, -0.002613269784558674, -0.282578729362354])
     # moveToBack2 = MoveToBack("MoveToBack2", pos=0.3272562135696976+0.3272562135696976+0.3272562135696976)
@@ -221,11 +222,11 @@ if __name__ == "__main__":
         retry_home,
         # retry_save_start,
         
-        aruco,
-        retry_moveBase_1,
+        # aruco,
+        # retry_moveBase_1,
         retry_moveArm,
 
-        # retry_moveBack,
+        # # retry_moveBack,
 
         # retry_moveBack1,
         # retry_moveBase_2,

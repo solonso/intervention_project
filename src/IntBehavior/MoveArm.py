@@ -29,7 +29,10 @@ class MoveArm(py_trees.behaviour.Behaviour):
         self.phase = "approach"
 
         try:
-            goal = np.array(getattr(self.blackboard, self.goal_key))
+            # For Pick-Up Object task
+            goal = np.array([0.2672562135696976, -0.002613269784558674, -0.282578729362354]) 
+            #For Aruco
+            #goal = np.array(getattr(self.blackboard, self.goal_key))
             if goal.size != 3:
                 self.logger.warning(f"[MoveArm] Invalid goal: {goal}")
                 return
@@ -41,7 +44,13 @@ class MoveArm(py_trees.behaviour.Behaviour):
         approach_goal = self.goal.copy()
         approach_goal[2, 0] += self.z_offset
 
-        self.tasks = [Position3D("Approach", approach_goal, self.robot, link=6)]
+        self.tasks = [
+            # For Pick-Up object task
+            JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 0),
+            JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 1),
+            JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 2),
+            JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),
+            Position3D("EE Approach", approach_goal, self.robot, link=6)]
         self.tp = TaskPriority(robot=self.robot, goals=[approach_goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,
                                weight=[100000, 100000, 1, 1, 1, 1],caller="MoveArm")
@@ -78,7 +87,16 @@ class MoveArm(py_trees.behaviour.Behaviour):
                 lift_goal[2, 0] -= self.z_offset
                 lift_goal[2, 0] -= self.z_lift
                 self.tasks = [
-                    Position3D("Lift", lift_goal, self.robot, link=6)]
+
+                    #For Pick Up Object Task
+                    JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.005, -1.5708, 0.005]), 0),
+                    JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 1),
+                    JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 2),
+                    JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),
+                    Position3D("EE Position", lift_goal, self.robot, link=6)
+                    ######
+                    # Position3D("Lift", lift_goal, self.robot, link=6)
+                    ]
                 self.tp = TaskPriority(robot=self.robot, goals=[lift_goal], tasks=self.tasks,
                                        tolerance=self.tolerance, use_timer=False,
                                        weight=[100000, 100000, 1, 1, 1, 1],caller="MoveArm")
