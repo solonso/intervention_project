@@ -6,9 +6,10 @@ from subtasks import *
 import rospy
 
 class MoveBase(py_trees.behaviour.Behaviour):
-    def __init__(self, name="MoveBase"):
+    def __init__(self, name="MoveBase", val=np.array([2.02372173040176, 0.00015424467564491978, -0.282578729362354])):
         super().__init__(name)
         self.tolerance = 0.01
+        self.val = val
         self.robot = MobileManipulator()
         self.tp = None
         self.goal = None
@@ -25,7 +26,7 @@ class MoveBase(py_trees.behaviour.Behaviour):
         # Priority order
         for key in ["aruco_goal", "goal", "start_pos"]:
             try:
-                val = np.array(getattr(self.blackboard, key))
+                val = self.val #np.array(getattr(self.blackboard, key))
                 if val.size == 3:
                     self.goal = val.reshape(3, 1)
                     # Save drop goal to blackboard
@@ -47,7 +48,7 @@ class MoveBase(py_trees.behaviour.Behaviour):
         if self.goal is None:
             self.logger.warning("[MoveBase] No valid goal found in blackboard.")
             return
-
+        goal_config = np.vstack((self.goal, np.array([[0.0]])))  # shape (4,1)
         self.tasks = [
             # JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
             # JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
@@ -55,7 +56,8 @@ class MoveBase(py_trees.behaviour.Behaviour):
             JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
             JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.001, -0.60, 0.001]), 2),
             JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
-            Position3D("EE Position", self.goal, self.robot, link=6)]
+            # Position3D("EE Position", self.goal, self.robot, link=6)]
+            Configuration3D("EE Configuration", goal_config, self.robot, link=6)]
         self.tp = TaskPriority(robot=self.robot, goals=[self.goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,
                                weight=[100, 100, 1000, 1000, 1000, 1000], caller="MoveBase")

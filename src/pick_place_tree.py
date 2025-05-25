@@ -93,7 +93,8 @@ if __name__ == "__main__":
     home_arm = MoveToHome("MoveArmToHomeEnd", [np.array([0.2267455111029498, 0.015836483246103858, -0.2822840067648479])])
 
     aruco = ArucoDetector("DetectObjectWithAruco")
-    moveBase1 = MoveBase("MoveToArucoObject")
+    moveBase1 = MoveBase("MoveToFirstDesired", val=np.array([1.02372173040176, 0.00015424467564491978, -0.282578729362354]))
+    moveBase3 = MoveBase("MoveToSecondDesired", val=np.array([0.52372173040176, 0.25424467564491978, -0.282578729362354]))
     moveBase2 = MoveBase("MoveToDropLocation")
 
     moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.1374864875238509, z_lift=-0.20, goal_key="aruco_goal")
@@ -104,6 +105,7 @@ if __name__ == "__main__":
     retry_home = RetryUntilSuccess(child=home)
     retry_home_arm = RetryUntilSuccess(child=home_arm)
     retry_moveBase_1 = RetryUntilSuccess(child=moveBase1)
+    retry_moveBase_3 = RetryUntilSuccess(child=moveBase3)
     retry_moveBase_2 = RetryUntilSuccess(child=moveBase2)
     retry_moveArm = RetryUntilSuccess(child=moveArm)
     retry_dropArm = RetryUntilSuccess(WaitForDropGoal(dropArm))
@@ -112,13 +114,14 @@ if __name__ == "__main__":
     root = py_trees.composites.Sequence("Root", memory=True)
     root.add_children([
         retry_home,
-        aruco,
+        # aruco,
         retry_moveBase_1,
-        retry_moveArm,
-        retry_moveBack1,
-        retry_moveBase_2,
-        retry_dropArm,
-        retry_home_arm
+        # retry_moveBase_3,
+        # retry_moveArm,
+        # retry_moveBack1,
+        # retry_moveBase_2,
+        # retry_dropArm,
+        # retry_home_arm
     ])
 
     behavior_tree = py_trees.trees.BehaviourTree(root=root)

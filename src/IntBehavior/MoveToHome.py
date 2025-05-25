@@ -20,6 +20,9 @@ class MoveToHome(py_trees.behaviour.Behaviour):
 
     def setup(self):
         goal = self.goals[self.current_idx].reshape(3, 1)
+
+        # Extend it with a yaw = 0 for Configuration3D
+        goal_config = np.vstack((goal, np.array([[0.0]])))  # shape (4,1)
         self.tasks = [
             # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 0),
             # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.005, -1.5708, 0.005]), 1),
@@ -33,7 +36,8 @@ class MoveToHome(py_trees.behaviour.Behaviour):
 
             # JointPosition("Joint 1 Position", np.array([-0.5]), self.robot, joint=1),
             # JointPosition("Joint 2 Position", np.array([-0.5]), self.robot, joint=2),
-            Position3D("EE Position", goal, self.robot, link=6)
+            # Position3D("EE Position", goal, self.robot, link=6)
+            Configuration3D("EE Configuration", goal_config, self.robot, link=6)
         ]
         self.tp = TaskPriority(
             robot=self.robot,
