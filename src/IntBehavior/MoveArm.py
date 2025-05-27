@@ -33,6 +33,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
             if goal.size != 3:
                 self.logger.warning(f"[MoveArm] Invalid goal: {goal}")
                 return
+            goal[0] -= 0.52  # Add 0.5 to x-coordinate
             self.goal = goal.reshape(3, 1)
         except Exception as e:
             self.logger.warning(f"[MoveArm] Failed to read goal: {e}")

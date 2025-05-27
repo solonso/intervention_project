@@ -264,6 +264,7 @@ if __name__ == "__main__":
             if behavior_tree.root.status == py_trees.common.Status.SUCCESS:
                 break
             time.sleep(0.5)
+            # time.sleep(0.1)
     except KeyboardInterrupt:
         pass
 
