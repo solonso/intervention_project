@@ -114,11 +114,6 @@ class TaskPriority:
             [yaw]
         ])
 
-    def publish_zero_twist(self):
-        """Publish zero velocities to keep Kobuki alive."""
-        zero_twist = Twist()
-        self.wheel_pub2.publish(zero_twist)
-
     # def save_error_log(self):
     #     rospack = rospkg.RosPack()
     #     pkg_path = rospack.get_path("intervention_project")
@@ -195,25 +190,8 @@ class TaskPriority:
 
         self.wheel_pub2.publish(wheel_msg)
     
-    # def control_loop(self, event):
-    #     self.run_control_loop()
-
     def control_loop(self, event):
-        if rospy.is_shutdown():
-            return
-
-        if self.q is None:
-            rospy.logwarn_throttle(5.0, "[TaskPriority] No joint state. Publishing zero twist.")
-            self.publish_zero_twist()
-            return
-
-        if self.goals is None or len(self.goals) == 0:
-            rospy.logwarn_throttle(5.0, "[TaskPriority] No goals. Publishing zero twist.")
-            self.publish_zero_twist()
-            return
-
         self.run_control_loop()
-
 
     def run_control_loop(self):
         if rospy.is_shutdown():

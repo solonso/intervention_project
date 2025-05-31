@@ -92,20 +92,24 @@ class JointPosition(Task):
         self.active = True  # task is active
 
     def update(self, robot):
-        # self.J = np.zeros((1, robot.getDOF()))  # reset jacobian
-        # self.J[0, self.joint] = 1  # activate jacobian for selected joint
         joint_offset = 2  # if base is [0,1] and arm starts at index 2
         self.J = np.zeros((1, robot.getDOF()))
         self.J[0, joint_offset + self.joint] = 1  # activate jacobian for selected joint
 
+        
+        sigma = robot.getJointPos(self.joint).reshape(1, 1)  # get joint position
+        self.err = self.getDesired() - sigma  # compute joint error
+
+
 class BasePosition(Task):
     def __init__(self, name, desired, robot, link):
         super().__init__(name, desired)
-        self.num_joints = robot.getDOF()  # number of joints
-        self.link = link  # store selected link index
-        self.J = np.zeros((2, self.link))  # initialize jacobian
-        self.err = np.zeros((2, 1))  # initialize error
-        self.active = True  # task is active
+        self.num_joints = robot.getDOF()
+        self.link = link
+        self.J = np.zeros((2, self.num_joints))
+        self.err = np.zeros((2, 1))
+        self.active = True
+
 
     def update(self, robot):
         self.J[0:2, :] = robot.getLinkJacobian(self.link)[0:2, :]  # update jacobian
@@ -116,11 +120,12 @@ class BasePosition(Task):
 class BaseOrientation(Task):
     def __init__(self, name, desired, robot, link):
         super().__init__(name, desired)
-        self.num_joints = robot.getDOF()  # number of joints
-        self.link = link  # store selected link index
-        self.J = np.zeros((1, self.link))  # initialize jacobian
-        self.err = np.zeros((1, 1))  # initialize error
-        self.active = True  # task is active
+        self.num_joints = robot.getDOF()
+        self.link = link
+        self.J = np.zeros((1, self.num_joints))
+        self.err = np.zeros((1, 1))
+        self.active = True
+
 
     def update(self, robot):
         self.J = robot.getLinkJacobian(self.link)[-1].reshape(1, self.num_joints) # update jacobian

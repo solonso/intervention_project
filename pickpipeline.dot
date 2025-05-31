@@ -1,0 +1,33 @@
+digraph pastafarianism {
+ordering=out;
+graph [fontname="times-roman"];
+node [fontname="times-roman"];
+edge [fontname="times-roman"];
+PickPipeline [fillcolor=orange, fontcolor=black, fontsize=9, label="Ⓜ PickPipeline", shape=box, style=filled];
+RetryUntilSuccess [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=RetryUntilSuccess, shape=ellipse, style=filled];
+PickPipeline -> RetryUntilSuccess;
+MoveToHome [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveToHome, shape=ellipse, style=filled];
+RetryUntilSuccess -> MoveToHome;
+"Scan+Detect" [fillcolor=gold, fontcolor=black, fontsize=9, label="Scan+Detect\nSuccessOnOne", shape=parallelogram, style=filled];
+PickPipeline -> "Scan+Detect";
+"RetryUntilSuccess*" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess*", shape=ellipse, style=filled];
+"Scan+Detect" -> "RetryUntilSuccess*";
+Explore [fillcolor=gray, fontcolor=black, fontsize=9, label=Explore, shape=ellipse, style=filled];
+"RetryUntilSuccess*" -> Explore;
+"RetryUntilSuccess**" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess**", shape=ellipse, style=filled];
+"Scan+Detect" -> "RetryUntilSuccess**";
+ArucoDetector [fillcolor=gray, fontcolor=black, fontsize=9, label=ArucoDetector, shape=ellipse, style=filled];
+"RetryUntilSuccess**" -> ArucoDetector;
+"RetryUntilSuccess***" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess***", shape=ellipse, style=filled];
+PickPipeline -> "RetryUntilSuccess***";
+CopyGoal [fillcolor=gray, fontcolor=black, fontsize=9, label=CopyGoal, shape=ellipse, style=filled];
+"RetryUntilSuccess***" -> CopyGoal;
+"RetryUntilSuccess****" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess****", shape=ellipse, style=filled];
+PickPipeline -> "RetryUntilSuccess****";
+PlanPath [fillcolor=gray, fontcolor=black, fontsize=9, label=PlanPath, shape=ellipse, style=filled];
+"RetryUntilSuccess****" -> PlanPath;
+"RetryUntilSuccess*****" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess*****", shape=ellipse, style=filled];
+PickPipeline -> "RetryUntilSuccess*****";
+FollowPath [fillcolor=gray, fontcolor=black, fontsize=9, label=FollowPath, shape=ellipse, style=filled];
+"RetryUntilSuccess*****" -> FollowPath;
+}

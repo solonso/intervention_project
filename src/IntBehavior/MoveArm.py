@@ -2,6 +2,7 @@ import numpy as np
 import py_trees
 import rospy
 from std_srvs.srv import SetBool
+from std_msgs.msg import Bool
 from tp_manipulator import TaskPriority
 from mobilemanipulator import MobileManipulator
 from subtasks import *
@@ -9,7 +10,7 @@ from subtasks import *
 class MoveArm(py_trees.behaviour.Behaviour):
     def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03, goal_key="aruco_goal"):
         super().__init__(name)
-        self.tolerance = 0.01
+        self.tolerance = 0.04
         self.z_offset = z_offset       # approach offset
         self.z_lift = z_lift           # lift offset after suction
         self.suction_on = suction_on
@@ -24,6 +25,12 @@ class MoveArm(py_trees.behaviour.Behaviour):
         self.blackboard = py_trees.blackboard.Client(name="blackboard")
         self.blackboard.register_key(key=self.goal_key, access=py_trees.common.Access.READ)
 
+        self.click_sensor_state = False
+        rospy.Subscriber('/turtlebot/swiftpro/vacuum_gripper/limit_switch_state', Bool, self.click_sensor_callback)
+
+    def click_sensor_callback(self, msg):
+        self.click_sensor_state = msg.data
+
     def initialise(self):
         self.tp = None
         self.phase = "approach"
@@ -33,7 +40,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
             if goal.size != 3:
                 self.logger.warning(f"[MoveArm] Invalid goal: {goal}")
                 return
-            goal[0] -= 0.52  # Add 0.5 to x-coordinate
+            goal[0] -= 0.5905  # Add 0.5 to x-coordinate
             self.goal = goal.reshape(3, 1)
         except Exception as e:
             self.logger.warning(f"[MoveArm] Failed to read goal: {e}")
@@ -57,8 +64,13 @@ class MoveArm(py_trees.behaviour.Behaviour):
 
         dq, err_norm = self.tp.run_control_step()
         self.tp.send_velocity(dq)
+        T = self.tp.robot.getEETransform()
+        print(f"Current EE Arm position: {T[0, 3]}, {T[1, 3]}, {T[2, 3]}")
+        print( "movearm err norm: ", err_norm)
+        print( "movearm tolerance : ", self.tolerance)
 
-        if err_norm < self.tolerance:
+        # if err_norm < self.tolerance:
+        if self.phase == "approach" and self.click_sensor_state:
             if self.phase == "approach":
                 # Engage suction
                 try:

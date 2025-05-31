@@ -14,8 +14,4 @@ RetryMoveBase1 [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=RetryMo
 Root -> RetryMoveBase1;
 MoveBase1 [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveBase1, shape=ellipse, style=filled];
 RetryMoveBase1 -> MoveBase1;
-"RetryUntilSuccess*" [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label="RetryUntilSuccess*", shape=ellipse, style=filled];
-Root -> "RetryUntilSuccess*";
-MoveArm [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveArm, shape=ellipse, style=filled];
-"RetryUntilSuccess*" -> MoveArm;
 }

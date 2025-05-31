@@ -134,7 +134,7 @@ if __name__ == "__main__":
     # init_map = Explore("Scan")
     # scan = Explore("Scan")
     # home1 = MoveToHome("Home_1", goals=[np.array([-0.2267636983169091, -0.003391963579206585, -0.2791825008726011])])
-    # home2 = MoveToHome("Home_2", goals=[np.array([0.32753366909241804, -0.01998083018706276, -0.278862933533994])])
+    home2 = MoveToHome("Home_2", goals=[np.array([0.32753366909241804, -0.01998083018706276, -0.278862933533994])])
     home = MoveToHome("Home", goals=[np.array([-0.2267636983169091, -0.003391963579206585, -0.2791825008726011])])
     home_arm = MoveToHome("HomeArm", [np.array([0.2267455111029498, 0.015836483246103858, -0.2822840067648479])])
     # moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.05)
@@ -161,6 +161,7 @@ if __name__ == "__main__":
 
     root = py_trees.composites.Sequence("Root", memory=True)
     retry_home= RetryUntilSuccess(child=home)
+    retry_home2= RetryUntilSuccess(child=home2)
     retry_home_arm= RetryUntilSuccess(child=home_arm)
 
     moveToBack1 = MoveToBack("MoveToBack1", pos=-0.3272562135696976)
@@ -176,9 +177,10 @@ if __name__ == "__main__":
     # retry_save_start = RetryUntilSuccess(child=save_start)
 
     # moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.02, z_lift=-0.20) # -0.1674864875238509
-    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.1374864875238509, z_lift=-0.20)
+    moveArm = MoveArm("MoveArm", suction_on=True, z_offset=0.14, z_lift=-0.14)
     # dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.02, z_lift=-0.05)
-    dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.13, z_lift=-0.20, goal_key="drop_goal")
+    # dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.13, z_lift=-0.20, goal_key="drop_goal")
+    dropArm = MoveArm("DropArm", suction_on=False, z_offset=0.13, z_lift=-0.20)
 
     
 
@@ -226,6 +228,7 @@ if __name__ == "__main__":
         aruco,
         retry_moveBase_1,
         retry_moveArm,
+        # retry_home2,
 
         # retry_moveBack,
 

@@ -19,52 +19,15 @@ class MoveToHome(py_trees.behaviour.Behaviour):
         goal = self.goals[self.current_idx].reshape(3, 1)
         # self.tasks = [Position3D("EE Position", goal, self.robot, link=6)]
         self.tasks = [
-            # JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
-            # JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
+            JointPosition("Back0", np.array([-1.5715]), self.robot, joint=0),
+            JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
+            JointPosition("Back2", np.array([-0.5]), self.robot, joint=2),
 
             # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 0),
             # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
             # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.001, -0.60, 0.001]), 2),
             # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
-            # JointLimits(
-            #     "Joint 1 limit",
-            #     np.array([[0.0]]),
-            #     np.array([0.5, 0.05, -0.5, 0.05]),
-            #     1
-            # ),
-
-            # JointLimits(
-            #     "Joint 2 limit",
-            #     np.array([[0.0]]),
-            #     np.array([0.5, 0.05, -0.5, 0.05]),
-            #     2
-            # ),
-            # JointLimits(
-            #     "Joint 3 limit",
-            #     np.array([[0.0]]),
-            #     np.array([0.5, 0.05, -0.5, 0.05]),
-            #     3
-            # ),
-
-            # JointLimits(
-            #     "Joint 4 limit",
-            #     np.array([[0.0]]),
-            #     np.array([0.5, 0.05, -0.5, 0.05]),
-            #     4
-            # ),
-            # JointLimits(
-            #     "Joint 5 limit",
-            #     np.array([[0.0]]),
-            #     np.array([0.5, 0.05, -0.5, 0.05]),
-            #     5
-            # ),
-
-            # JointLimits(
-            #     "Joint 6 limit",
-            #     np.array([[0.0]]),
-            #     np.array([0.5, 0.05, -0.5, 0.05]),
-            #     6
-            # ),
+            
             Position3D("EE Position", goal, self.robot, link=6)] 
         self.tp = TaskPriority(robot=self.robot, goals=self.goals, tasks=self.tasks,\
                                tolerance=self.tolerance, use_timer=False, \

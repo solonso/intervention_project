@@ -9,7 +9,7 @@ class MoveBase(py_trees.behaviour.Behaviour):
     def __init__(self, name="MoveBase"):
         super().__init__(name)
         # self.tolerance = 0.01
-        self.tolerance = 0.6
+        self.tolerance = 0.60
         self.robot = MobileManipulator()
         self.tp = None
         self.goal = None
@@ -50,6 +50,7 @@ class MoveBase(py_trees.behaviour.Behaviour):
             return
 
         self.tasks = [
+            JointPosition("Back0", np.array([-1.571]), self.robot, joint=0),
             JointPosition("Back1", np.array([-0.5]), self.robot, joint=1),
             JointPosition("Back1", np.array([-0.5]), self.robot, joint=2),
             # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 0),
@@ -57,11 +58,14 @@ class MoveBase(py_trees.behaviour.Behaviour):
             # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.001, -0.60, 0.001]), 2),
             # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
 
-            Position3D("EE Position", self.goal, self.robot, link=6)]
+            Position3D("EE Position", self.goal, self.robot, link=6),
+            # BasePosition("Base Position", self.goal[0:1, :], self.robot, link=2),
+            # BaseOrientation("Base Orientation", np.array([0.0]), self.robot, link=1)
+            ]
         self.tp = TaskPriority(robot=self.robot, goals=[self.goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,
                                weight=[100, 100, 1000, 1000, 1000, 1000],
-                            #    weight=[10, 10, 10, 10, 10, 10]
+                            #    weight=[10, 10, 100000000.0, 100000000.0, 100000000.0, 100000000.0]
                                )
         self.logger.info("[MoveBase] TaskPriority initialized.")
 
