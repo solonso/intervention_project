@@ -93,8 +93,8 @@ if __name__ == "__main__":
     home_arm = MoveToHome("MoveArmToHomeEnd", [np.array([0.2267455111029498, 0.015836483246103858, -0.2822840067648479])])
 
     aruco = ArucoDetector("DetectObjectWithAruco")
-    moveBase1 = MoveBase("MoveToArucoObject")
-    moveBase2 = MoveBase("MoveToDropLocation")
+    moveBase1 = MoveBase(name="MoveToArucoObject",damping=0.04,tolerance=0.05,weights=[100,100,10000,10000,10000,10000])
+    moveBase2 = MoveBase(name="MoveToDropLocation",damping=0.1,tolerance=0.01,weights=[100, 100, 1000, 1000, 1000, 1000])
 
     moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.1374864875238509, z_lift=-0.20, goal_key="aruco_goal")
     dropArm = MoveArm("DropObject", suction_on=False, z_offset=0.13, z_lift=-0.20, goal_key="drop_goal")

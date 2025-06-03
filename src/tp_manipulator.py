@@ -21,9 +21,10 @@ import os
 from scipy.spatial.transform import Rotation as R
 
 class TaskPriority:
-    def __init__(self,robot, goals,tasks,tolerance,weight,caller,use_timer=True):
+    def __init__(self,robot, goals,tasks,tolerance,weight,caller,damping=0.01,use_timer=True):
         self.state= np.zeros(3).reshape(3,1)
         self.robot = robot
+        self.damping = damping
         # self.q = np.zeros(self.robot.getDOF())
         self.q = None
         self.wheel_radius = 0.035
@@ -228,7 +229,7 @@ class TaskPriority:
                 J = task.getJacobian()
                 err = task.getError()
                 J_bar = J @ P
-                J_DLS = W_DLS(J_bar, 0.01,self.weights)
+                J_DLS = W_DLS(J_bar, self.damping,self.weights)
                 J_pinv = np.linalg.pinv(J_bar)
                 dq += J_DLS @ (err - J @ dq)
                 P -= J_pinv @ J_bar
