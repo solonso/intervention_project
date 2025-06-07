@@ -1,5 +1,5 @@
 <launch>
-    <include file="$(find intervention_project)/launch/turtlebot_basic.launch">
+    <include file="$(find intervention_project)/launch/pp_turtlebot_basic.launch">
         <arg name="robot_name" value="turtlebot"/>
         <arg name="simulation_data" value="$(find intervention_project)/resources"/>
         <arg name="scenario_description" value="$(find intervention_project)/scenarios/turtlebot_planning.scn"/>

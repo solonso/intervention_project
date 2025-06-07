@@ -1,21 +1,24 @@
+#!/usr/bin/env python
 import rospy
 import py_trees
 import numpy as np
 import tf
-from std_msgs.msg import Bool
 from nav_msgs.msg import Odometry, OccupancyGrid
 from geometry_msgs.msg import PoseStamped
-from NextBestView import compute_NBV
-from PlanBehavior.turtlebot_online_path_planning_node_conti import OnlinePlanner
-import tf.transformations
-from visualization_msgs.msg import Marker, MarkerArray
+from planners.NextBestView import compute_NBV
+from scripts.turtlebot_online_path_planning_node import OnlinePlanner
 from geometry_msgs.msg import PoseArray, Pose,Point,Quaternion
+from visualization_msgs.msg import Marker,MarkerArray
+from nav_msgs.msg import Path
 
 class FindNBV(py_trees.behaviour.Behaviour):
     def __init__(self, name, nb_samples=100):
         super(FindNBV, self).__init__(name)
-        self.blackboard = self.attach_blackboard_client(name=self.name)
-        self.blackboard.register_key("goals", access=py_trees.common.Access.WRITE)
+        self.blackboard = py_trees.blackboard.Client(name=self.name)
+        self.blackboard.register_key("goals", access=py_trees.common.Access.WRITE) 
+        self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.READ)
+        self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.WRITE)
+
         self.goal_pub = None
         # self.bridge_pub = None
         self.map = None
@@ -28,21 +31,22 @@ class FindNBV(py_trees.behaviour.Behaviour):
         self.candidate_data_pub = None
         self.candidates_pub = rospy.Publisher("/nbv_candidates_data", PoseArray, queue_size=10)
         self.pose_pub = rospy.Publisher("/nbv_selected_pose", PoseStamped, queue_size=10)
-
+        self.tree_pub = rospy.Publisher("/turtlebot/rrt_tree", MarkerArray, queue_size=1, latch=True)
+        self.path_pub = rospy.Publisher("/turtlebot/planning_path", Path, queue_size=1, latch=True)
 
     def setup(self):
         # self.bridge_pub = rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
         self.goal_pub = rospy.Publisher("/next_best_view_goal", PoseStamped, queue_size=1) # TODO
-        self.grid_map_sub = rospy.Subscriber("/projected_scan", OccupancyGrid, self._cbk_grid_map)
-        self.odom_sub = rospy.Subscriber("/turtlebot/odom_ground_truth", Odometry, self._cbk_odom)
+        self.grid_map_sub = rospy.Subscriber("/projected_map", OccupancyGrid, self._cbk_grid_map)
+        self.odom_sub = rospy.Subscriber("/turtlebot/kobuki/odom", Odometry, self._cbk_odom)
          
         # one shared online–RRT instance
         self.planner = OnlinePlanner(
-           gridmap_topic='/projected_scan',
-           odom_topic='/turtlebot/odom_ground_truth',
+           gridmap_topic='/projected_map',
+           odom_topic='/turtlebot/kobuki/odom',
            cmd_vel_topic='/turtlebot/kobuki/commands/velocity',
            dominion=np.array([-10.0, 10.0, -10.0, 10.0]),
-           robo_radius=0.1
+           robo_radius=0.22
        )
         return True
 
@@ -56,6 +60,16 @@ class FindNBV(py_trees.behaviour.Behaviour):
         # self.bridge_pub.publish(Bool(True))
         # rospy.sleep(2)
         # rospy.wait_for_message("/projected_map", OccupancyGrid)
+
+        ###############FOR ARUCO GOAL########################
+        # if self.blackboard.get("aruco_goal") is not None:
+        #     x,y,z = self.blackboard.get("aruco_goal")
+        #     self.blackboard.set("goals", [[x, y-0.2,0]])  
+        #     self.blackboard.set("aruco_goal", None) 
+        #     rospy.logwarn(f"{self.name}: Aruco goal found. Skippinf FindNBV...")
+        #     return py_trees.common.Status.SUCCESS
+        #####################################################
+        
         if self.map is None or self.current_pose is None:
             rospy.logwarn(f"{self.name}: Map or pose not ready.")
             return py_trees.common.Status.RUNNING
@@ -66,8 +80,8 @@ class FindNBV(py_trees.behaviour.Behaviour):
             odom_pose=self.current_pose,
             nb_samples=self.nb_samples,          # ← use the stored value
             occupancy_radius=0.2,
-            max_sample_radius=10.0,
-            weights=(0.05, 0.65, 0.3) # w_d, w_f, w_ct weights for distance, field of view, and coverage.
+            max_sample_radius=10,
+            weights=(0.1, 0.55, 0.35) # w_d, w_f, w_ct weights for distance, field of view, and coverage.
         )
 
         pose_array_msg = PoseArray()
@@ -152,6 +166,7 @@ class FindNBV(py_trees.behaviour.Behaviour):
 
         # re‑enable the point‑cloud bridge for the next Explore action
         # self.bridge_pub.publish(Bool(True))
+        self.cleanup()
         rospy.loginfo(f"{self.name}: Terminating.")
 
     # ================ ROS Callbacks =================
@@ -169,3 +184,22 @@ class FindNBV(py_trees.behaviour.Behaviour):
         x = msg.pose.pose.position.x
         y = msg.pose.pose.position.y
         self.current_pose = (x, y, yaw)
+        
+    def cleanup(self): 
+        # Clear RRT tree markers
+        delete_marker_array = MarkerArray()
+        delete_marker = Marker()
+        delete_marker.action = Marker.DELETEALL
+        delete_marker.ns = "rrt_tree"
+        delete_marker.header.frame_id = "odom"
+        delete_marker.header.stamp = rospy.Time.now()
+        delete_marker_array.markers.append(delete_marker)
+        self.tree_pub.publish(delete_marker_array)
+
+        # Clear path
+        empty_path = Path()
+        empty_path.header.frame_id = "odom"
+        empty_path.header.stamp = rospy.Time.now()
+        self.path_pub.publish(empty_path)
+
+        rospy.loginfo("[FollowPlannedPath] Cleared RRT and Path from RViz")

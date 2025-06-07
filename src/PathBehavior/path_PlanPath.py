@@ -8,12 +8,11 @@ import py_trees
 from nav_msgs.msg import Odometry
 # from online_planning_conti import compute_path
 # from online_planning_conti import StateValidityChecker
-from PlanBehavior.turtlebot_online_path_planning_node_conti import OnlinePlanner
+from scripts.turtlebot_online_path_planning_node import OnlinePlanner
 import math
 import tf
 from tf.transformations import quaternion_from_euler, unit_vector
 from geometry_msgs.msg import PoseStamped
-import traceback
 
 # Behavior for planning path
 class PlanPath(py_trees.behaviour.Behaviour):
@@ -25,7 +24,7 @@ class PlanPath(py_trees.behaviour.Behaviour):
         self.blackboard = blackboard
         self.goal=PoseStamped()
         # planner class object
-        self.odom_sub = rospy.Subscriber('/turtlebot/odom_ground_truth', Odometry, self.odom_callback)
+        self.odom_sub = rospy.Subscriber('/turtlebot/kobuki/odom', Odometry, self.odom_callback)
         self.current_pos = None
 
         ####
@@ -35,7 +34,7 @@ class PlanPath(py_trees.behaviour.Behaviour):
         ####
 
         
-        self.planner=Planner(self.blackboard)
+        self.planner=Planner(self.blackboard,robo_radius=0.19)
 
         self.waypoints=[]
         
@@ -66,10 +65,11 @@ class PlanPath(py_trees.behaviour.Behaviour):
 
     def initialise(self):
         self.logger.debug("  %s [PlanPath::initialise()]" % self.name)
+        self.planner=Planner(self.blackboard,robo_radius=0.20)
         self.planner.waypoints=self.waypoints
 
     def update(self):
-        try:
+        # try:
             self.logger.debug("  {}: computing path".format(self.name))
             self.planner.current_pose = self.current_pos
 
@@ -93,33 +93,31 @@ class PlanPath(py_trees.behaviour.Behaviour):
             else:
                 self.logger.debug("  {}: Path not found".format(self.name))
                 return py_trees.common.Status.FAILURE
-        except Exception as e:
-            # self.logger.debug("  {}: Error, path not computed".format(self.name))
-            # return py_trees.common.Status.FAILURE
-            self.logger.debug("  {}: planner threw {}".format(self.name, e))
-            traceback.print_exc()
-            rospy.sleep(2)
+        # except Exception as e:
+        #     # self.logger.debug("  {}: Error, path not computed".format(self.name))
+        #     # return py_trees.common.Status.FAILURE
+        #     self.logger.debug("  {}: planner threw {}".format(self.name, e))
 
-            # ---- path‑planning failed ---------------------------------
-            goals = self.blackboard.get("goals")      # fetch from blackboard
-            goal  = goals[0] if goals else None
+        #     # ---- path‑planning failed ---------------------------------
+        #     goals = self.blackboard.get("goals")      # fetch from blackboard
+        #     goal  = goals[0] if goals else None
 
-            if goal == self.failed_goal:
-                self.failed_attempts += 1
-            else:
-                self.failed_goal     = goal
-                self.failed_attempts = 1
+        #     if goal == self.failed_goal:
+        #         self.failed_attempts += 1
+        #     else:
+        #         self.failed_goal     = goal
+        #         self.failed_attempts = 1
 
-            rospy.logwarn(f"[PlanPath] Could not reach {goal}. "
-                        f"attempt {self.failed_attempts}/{self.max_attempts}")
+        #     rospy.logwarn(f"[PlanPath] Could not reach {goal}. "
+        #                 f"attempt {self.failed_attempts}/{self.max_attempts}")
 
-            # drop the goal so FindNBV will choose a new one
-            self.blackboard.set("goals", [])
+        #     # drop the goal so FindNBV will choose a new one
+        #     self.blackboard.set("goals", [])
 
-            if self.failed_attempts >= self.max_attempts:
-                return py_trees.common.Status.FAILURE     # bubble up – decorator will end
-            else:
-                return py_trees.common.Status.RUNNING     # ask for a fresh NBV
+        #     if self.failed_attempts >= self.max_attempts:
+        #         return py_trees.common.Status.FAILURE     # bubble up – decorator will end
+        #     else:
+        #         return py_trees.common.Status.RUNNING     # ask for a fresh NBV
 
 
     def terminate(self, new_status):
@@ -131,15 +129,16 @@ class PlanPath(py_trees.behaviour.Behaviour):
 
 # simple planner class, replace with your RRT path planner
 class Planner:
-    def __init__(self,blackboard):
+    def __init__(self,blackboard,robo_radius):
         # initialize planner params
         self.path=Path()
-        self.path.header.frame_id="world_ned"
+        self.robo_radius =robo_radius
+        self.path.header.frame_id="odom"
         self.blackboard=blackboard
         self.waypoints=[] 
         self.current_pos = None 
-        self.online_planner = OnlinePlanner(gridmap_topic='/projected_scan',odom_topic='/turtlebot/odom_ground_truth', cmd_vel_topic='/turtlebot/kobuki/commands/velocity', dominion=np.array([-10.0, 10.0, -10.0, 10.0]), robo_radius=0.1)
-        self.odom_sub = rospy.Subscriber('/turtlebot/odom_ground_truth', Odometry, self.odom_callback)
+        self.online_planner = OnlinePlanner(gridmap_topic='/projected_map',odom_topic='/turtlebot/kobuki/odom', cmd_vel_topic='/turtlebot/kobuki/commands/velocity', dominion=np.array([-10.0, 10.0, -10.0, 10.0]), robo_radius=self.robo_radius)
+        self.odom_sub = rospy.Subscriber('/turtlebot/kobuki/odom', Odometry, self.odom_callback)
         # self.move_goal_sub = rospy.Subscriber("/move_base_simple/goal", PoseStamped, self.get_goal) 
         
     def odom_callback(self, data: Odometry):
@@ -177,7 +176,7 @@ class Planner:
         #####
         if len(self.waypoints)==0:
             self.path.poses.clear()
-            return self.path.poses
+            return self.path
         # Clear the previous path before adding new waypoints
         self.path.poses.clear()
 

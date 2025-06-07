@@ -1,6 +1,7 @@
 <launch>
     <!-- Mode selector -->
-    <arg name="robot_mode" default="swiftpro"/>
+    <!-- <arg name="robot_mode" default="swiftpro"/> -->
+    <arg name="robot_mode" default="hoi"/>
 
     <!-- Mode-specific topic arguments -->
     <arg name="joint_state_topic" default="$(eval 'swiftpro/joint_states' if arg('robot_mode') != 'hoi' else 'turtlebot/joint_states')"/>
@@ -11,6 +12,7 @@
     <!-- Include robot-specific launch -->
     <include file="$(find intervention_project)/launch/swiftpro_basic.launch" if="$(eval arg('robot_mode') != 'hoi')" />
     <include file="$(find intervention_project)/launch/turtlebot_hoi.launch" if="$(eval arg('robot_mode') == 'hoi')" />
+    <include file="$(find intervention_project)/launch/simultaion.launch"/>
 
     <!-- Resolved-Rate Node -->
     <group if="$(eval arg('robot_mode') == 'resolvedrate')">

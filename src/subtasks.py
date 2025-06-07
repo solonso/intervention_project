@@ -92,11 +92,13 @@ class JointPosition(Task):
         self.active = True  # task is active
 
     def update(self, robot):
-        # self.J = np.zeros((1, robot.getDOF()))  # reset jacobian
-        # self.J[0, self.joint] = 1  # activate jacobian for selected joint
         joint_offset = 2  # if base is [0,1] and arm starts at index 2
         self.J = np.zeros((1, robot.getDOF()))
         self.J[0, joint_offset + self.joint] = 1  # activate jacobian for selected joint
+
+        
+        sigma = robot.getJointPos(self.joint).reshape(1, 1)  # get joint position
+        self.err = self.getDesired() - sigma  # compute joint error
 
 class BasePosition(Task):
     def __init__(self, name, desired, robot, link):
