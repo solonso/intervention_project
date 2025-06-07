@@ -6,7 +6,7 @@ from subtasks import *
 import rospy
 
 class MoveBase(py_trees.behaviour.Behaviour):
-    def __init__(self,damping,tolerance,weights, name="MoveBase"):
+    def __init__(self,damping,tolerance,weights,use_baseOr, name="MoveBase"):
         super().__init__(name)
         self.tolerance = tolerance
         self.robot = MobileManipulator()
@@ -14,6 +14,7 @@ class MoveBase(py_trees.behaviour.Behaviour):
         self.goal = None
         self.damping = damping
         self.weights=weights
+        self.use_baseOr=use_baseOr
         self.blackboard = py_trees.blackboard.Client(name="MoveBaseBB")
         self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.READ)
         self.blackboard.register_key("goal", access=py_trees.common.Access.READ)
@@ -58,14 +59,15 @@ class MoveBase(py_trees.behaviour.Behaviour):
         self.desired_yaw = np.arctan2(dy, dx)
 
         self.tasks = [
-            BaseOrientation("BaseOr", np.array([[self.desired_yaw]]), self.robot, link=1),
             JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 0),
             JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
             JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.001, -0.60, 0.001]), 2),
             JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
             Position3D("EE Position", self.goal, self.robot, link=6)
         ]
-
+        if self.use_baseOr:
+            self.tasks.insert(0,BaseOrientation("BaseOr", np.array([[self.desired_yaw]]), self.robot, link=1)  )
+            
         self.tp = TaskPriority(
             robot=self.robot,
             goals=[self.goal],
@@ -86,7 +88,7 @@ class MoveBase(py_trees.behaviour.Behaviour):
 
         dq, err_norm = self.tp.run_control_step()
         self.tp.send_velocity(dq)
-
+        rospy.logwarn(f"err_norm:{err_norm}")
         if err_norm < self.tolerance:
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.RUNNING

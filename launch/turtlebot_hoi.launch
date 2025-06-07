@@ -2,7 +2,7 @@
     <include file="$(find intervention_project)/launch/turtlebot_basic.launch">
         <arg name="robot_name" value="turtlebot"/>
         <arg name="simulation_data" value="$(find intervention_project)/resources"/>
-        <arg name="scenario_description" value="$(find intervention_project)/scenarios/turtlebot_hoi.scn"/>
+        <arg name="scenario_description" value="$(find intervention_project)/scenarios/turtlebot_planning.scn"/>
         <arg name="simulation_rate" value="1000.0"/>
         <arg name="graphics_resolution" value="800 800"/>
         <arg name="graphics_quality" value="high"/>

@@ -3,6 +3,9 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 from geometry_msgs.msg import PoseStamped
 from common import *
+import rospy
+from nav_msgs.msg import Odometry
+import tf
 
 
 
@@ -33,6 +36,12 @@ class MobileManipulator:
 
         
         # self.update(0.0, 0.0)
+
+        # Add TF listener for getting robot pose
+        self.tf_listener = tf.TransformListener()
+        
+        # Subscribe to odometry to keep state updated
+        self.odom_sub = rospy.Subscriber('/turtlebot/kobuki/odom', Odometry, self.odom_callback)
 
     def kinematics(self):
         theta, theta2, theta3, theta4 = self.theta, self.theta2, self.theta3, self.theta4
@@ -260,4 +269,40 @@ class MobileManipulator:
 
     def getLinkTransformation(self):
         return self.transforms[-1]
+    
+    def odom_callback(self, msg):
+        """Update robot state from odometry"""
+        self.state[0, 0] = msg.pose.pose.position.x
+        self.state[1, 0] = msg.pose.pose.position.y
+        
+        # Extract yaw from quaternion
+        from tf.transformations import euler_from_quaternion
+        quaternion = [
+            msg.pose.pose.orientation.x,
+            msg.pose.pose.orientation.y,
+            msg.pose.pose.orientation.z,
+            msg.pose.pose.orientation.w
+        ]
+        _, _, yaw = euler_from_quaternion(quaternion)
+        self.state[2, 0] = yaw
+        
+    def get_current_pose(self):
+        """Get current robot pose from TF if available"""
+        try:
+            self.tf_listener.waitForTransform("odom", "turtlebot/kobuki/base_footprint", 
+                                            rospy.Time(0), rospy.Duration(1.0))
+            (trans, rot) = self.tf_listener.lookupTransform("odom", "turtlebot/kobuki/base_footprint", 
+                                                          rospy.Time(0))
+            
+            from tf.transformations import euler_from_quaternion
+            _, _, yaw = euler_from_quaternion(rot)
+            
+            self.state[0, 0] = trans[0]
+            self.state[1, 0] = trans[1] 
+            self.state[2, 0] = yaw
+            
+            return True
+        except Exception as e:
+            rospy.logwarn(f"Could not get robot pose from TF: {e}")
+            return False
     

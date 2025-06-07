@@ -19,7 +19,17 @@ class MoveToHome(py_trees.behaviour.Behaviour):
         self.error_log = []  # Will store [time, err1, err2, ...]
 
     def setup(self):
-        goal = self.goals[self.current_idx].reshape(3, 1)
+        # Get robot's current pose to update state from TF
+        self.robot.get_current_pose()
+        current_yaw = self.robot.state[2, 0]
+        
+        # Use goal directly in world frame (no transformation needed)
+        original_goal = self.goals[self.current_idx].copy()
+        goal = original_goal.reshape(3, 1)
+        
+        rospy.loginfo(f"[MoveToHome] Robot yaw: {np.degrees(current_yaw):.1f}°")
+        rospy.loginfo(f"[MoveToHome] Goal in world frame: {original_goal}")
+        
         self.tasks = [
             # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 0),
             # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.005, -1.5708, 0.005]), 1),

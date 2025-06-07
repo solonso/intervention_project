@@ -69,6 +69,21 @@
 		<look name="grid" uv_scale="1.0"/>
 		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
 	</static>
+	
+	<dynamic name="Box" type="model">
+		<physical>
+			<mesh filename="$(find turtlebot_simulation)/resources/meshes/aruco_box.obj" scale="1.0"/>
+			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+		</physical>
+		<visual>
+			<mesh filename="$(find turtlebot_simulation)/resources/meshes/aruco_box.obj" scale="1.0"/>
+			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+		</visual>
+		<material name="Plastic"/>
+		<mass value="0.1"/>
+		<look name="aruco_box"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="3.0 1.0 0.0"/>
+	</dynamic>
 
 	<static name="Wall1" type="box">
 		<dimensions xyz="8.0 0.1 1.0"/>
@@ -98,7 +113,7 @@
 		<world_transform rpy="0.0 0.0 ${pi/2.0}" xyz="6.95 1.0 -0.5"/>
 	</static>
 
-	<include file="$(find turtlebot_simulation)/scenarios/circuit_planning.scn"/>
+	<include file="$(find intervention_project)/scenarios/circuit_planning.scn"/>
 
 	<static name="Box1" type="model">
 		<physical>
@@ -298,19 +313,21 @@
 		<ros_service topic="attach/blueball"/>
 	</glue>
 
-	<!-- <include file="$(find turtlebot_simulation)/scenarios/turtlebot_featherstone.scn">
+	<include file="$(find turtlebot_simulation)/scenarios/turtlebot_featherstone.scn">
 		<arg name="robot_name" value="$(param robot_name)"/>
 		<arg name="start_position" value="3.0 -0.78 -0.2"/>
-		<arg name="start_yaw" value="${pi/2.0}"/>
+		<arg name="start_yaw" value="${pi/2}"/>
 		<arg name="arm_yaw" value="${-pi/2}"/>
 		<arg name="arm_x" value="0.0507"/>
 		<arg name="arm_y" value="0.0"/>
 		<arg name="arm_z" value="0.0"/>
-	</include> -->
+	</include>
 
-	<include file="$(find turtlebot_simulation)/scenarios/kobuki.scn">
+
+
+<!-- <include file="$(find turtlebot_simulation)/scenarios/kobuki.scn">
 		<arg name="robot_name" value="$(param robot_name)"/>
 		<arg name="start_position" value="3.0 -0.78 -0.2"/>
 		<arg name="start_yaw" value="${pi/2.0}"/>
-	</include>
+	</include> -->
 </scenario>

@@ -219,7 +219,8 @@ class TaskPriority:
     def solve_task_priority(self, tasks):
         P = np.eye(self.robot.getDOF())
         dq = np.zeros((self.robot.getDOF(), 1))
-        self.robot.update(dq,0,self.state)
+        # self.robot.update(dq,0,self.state)
+        self.robot.update_joints(self.q, self.state)
 
         # dq = np.zeros((self.robot.getDOF(), 1)) 
         # self.robot.update(dq, 0.0)
