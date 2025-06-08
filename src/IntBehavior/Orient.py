@@ -47,7 +47,7 @@ class Orient(py_trees.behaviour.Behaviour):
             JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
             JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.001, -0.60, 0.001]), 2),
             JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
-            BaseOrientation("BaseOrientation", np.array([[self.desired_yaw]]), self.robot, link=6)
+            BaseOrientation("BaseOrientation", np.array([[self.desired_yaw]]), self.robot, link=0)
         ]
 
         # Initialize TaskPriority with high weight on base orientation

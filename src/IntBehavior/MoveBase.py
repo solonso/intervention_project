@@ -63,7 +63,7 @@ class MoveBase(py_trees.behaviour.Behaviour):
             JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
             JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.001, -0.60, 0.001]), 2),
             JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
-            Position3D("EE Position", self.goal, self.robot, link=6)
+            Position3D("EE Position", np.array([self.goal[0, 0], self.goal[1, 0], 0]), self.robot, link=1)
         ]
         if self.use_baseOr:
             self.tasks.insert(0,BaseOrientation("BaseOr", np.array([[self.desired_yaw]]), self.robot, link=1)  )

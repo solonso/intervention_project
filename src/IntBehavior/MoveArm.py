@@ -5,6 +5,7 @@ from std_srvs.srv import SetBool
 from tp_manipulator import TaskPriority
 from mobilemanipulator import MobileManipulator
 from subtasks import *
+from visualization_msgs.msg import Marker
 
 class MoveArm(py_trees.behaviour.Behaviour):
     def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03, goal_key="goal"):
@@ -23,6 +24,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
 
         self.blackboard = py_trees.blackboard.Client(name="blackboard")
         self.blackboard.register_key(key=self.goal_key, access=py_trees.common.Access.READ)
+        self.marker_pub = rospy.Publisher("/aruco_marker", Marker, queue_size=10)
 
     def initialise(self):
         self.tp = None
@@ -39,19 +41,45 @@ class MoveArm(py_trees.behaviour.Behaviour):
             return
 
         approach_goal = self.goal.copy()
+        approach_goal[1, 0] +=0.05
         approach_goal[2, 0] += self.z_offset
+        
+        self.pub_marker(approach_goal)
 
         self.tasks = [
-                JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.005, -1.5708, 0.005]), 0),
+                # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.005, -1.5708, 0.005]), 0),
                 JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 1),
                 JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 2),
                 JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),
                 Position3D("Approach", approach_goal, self.robot, link=6)]
         self.tp = TaskPriority(robot=self.robot, goals=[approach_goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,
-                               weight=[100000, 100000, 1, 1, 1, 1], caller="MoveArm")
+                               weight=[1e8, 1e8, 1, 1, 1, 1], caller="MoveArm")
         self.logger.info("[MoveArm] TaskPriority initialized for approach.")
 
+    def pub_marker(self, goal):
+        goal_marker = Marker()
+        goal_marker.header.frame_id = "odom"
+        goal_marker.header.stamp = rospy.Time.now()
+        goal_marker.ns = "pickgoal"
+        goal_marker.id = 100989
+        goal_marker.type = Marker.SPHERE
+        goal_marker.action = Marker.ADD
+        goal_marker.pose.position.x = goal[0]
+        goal_marker.pose.position.y = goal[1]
+        goal_marker.pose.position.z = goal[2]
+        goal_marker.pose.orientation.x = 0.0
+        goal_marker.pose.orientation.y = 0.0
+        goal_marker.pose.orientation.z = 0.0
+        goal_marker.pose.orientation.w = 1.0
+        goal_marker.scale.x = 0.02
+        goal_marker.scale.y = 0.02
+        goal_marker.scale.z = 0.02
+        goal_marker.color.r = 0.0
+        goal_marker.color.g = 1.0
+        goal_marker.color.b = 0.0
+        goal_marker.color.a = 1.0
+        self.marker_pub.publish(goal_marker)
 
     def update(self):
         if self.tp is None:
@@ -83,7 +111,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
                 lift_goal[2, 0] -= self.z_offset
                 lift_goal[2, 0] -= self.z_lift
                 self.tasks = [
-                    JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.005, -1.5708, 0.005]), 0),
+                    # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.005, -1.5708, 0.005]), 0),
                     JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 1),
                     JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 2),
                     JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),

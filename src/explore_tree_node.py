@@ -43,7 +43,7 @@ if __name__ == "__main__":
 
     scan = Explore("Scan")
     find_nbv = FindNBV("FindNBV")
-    plan = PlanPath("PlanPath", blackboard)
+    plan = PlanPath("PlanPath", blackboard,goal_proximity=0.3)
     follow = FollowPath("FollowPath")
 
     # Sequence of FindNBV -> PlanPath

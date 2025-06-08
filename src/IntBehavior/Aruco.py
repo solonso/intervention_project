@@ -101,15 +101,16 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
                         pos = T_wm[:3, 3]
                         quat = tft.quaternion_from_matrix(T_wm)
                         aruco = pos.copy()
+                        pos[2] = -0.282578729362354
                         # Adjust Z from blackboard if available
-                        if hasattr(self.blackboard, "start_pos") and len(self.blackboard.start_pos) == 3:
-                            pos[2] = self.blackboard.start_pos[2]
-                            rospy.loginfo(f"[ArucoDetector] Adjusted Z to match start_pos: {pos[2]}")
-                        else:
-                            rospy.logwarn(f"[ArucoDetector] No start_pos found. Using default Z: {pos[2]}")
+                        # if hasattr(self.blackboard, "start_pos") and len(self.blackboard.start_pos) == 3:
+                        #     pos[2] = self.blackboard.start_pos[2]
+                        #     rospy.loginfo(f"[ArucoDetector] Adjusted Z to match start_pos: {pos[2]}")
+                        # else:
+                        #     rospy.logwarn(f"[ArucoDetector] No start_pos found. Using default Z: {pos[2]}")
 
                         rospy.loginfo(f"ID {ids[i][0]}: World Position = x:{pos[0]:.3f}, y:{pos[1]:.3f}, z:{pos[2]:.3f}")
-                        # pick_goal =  pos.copy() 
+                        pick_goal =  pos.copy() 
                         # pick_goal[0] += +0.02
                         # pick_goal[2] += -0.03
                         # self.blackboard.set("pick_goal", pick_goal.tolist())
@@ -146,28 +147,28 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
                         # # === GREEN SPHERE Marker (goal with Z offset) ===
                         
 
-                        # goal_marker = Marker()
-                        # goal_marker.header.frame_id = "odom"
-                        # goal_marker.header.stamp = rospy.Time.now()
-                        # goal_marker.ns = "pickgoal"
-                        # goal_marker.id = 1000 + int(ids[i][0])
-                        # goal_marker.type = Marker.SPHERE
-                        # goal_marker.action = Marker.ADD
-                        # goal_marker.pose.position.x = pick_goal[0]
-                        # goal_marker.pose.position.y = pick_goal[1]
-                        # goal_marker.pose.position.z = pick_goal[2]
-                        # goal_marker.pose.orientation.x = 0.0
-                        # goal_marker.pose.orientation.y = 0.0
-                        # goal_marker.pose.orientation.z = 0.0
-                        # goal_marker.pose.orientation.w = 1.0
-                        # goal_marker.scale.x = 0.02
-                        # goal_marker.scale.y = 0.02
-                        # goal_marker.scale.z = 0.02
-                        # goal_marker.color.r = 0.0
-                        # goal_marker.color.g = 1.0
-                        # goal_marker.color.b = 0.0
-                        # goal_marker.color.a = 1.0
-                        # self.marker_pub.publish(goal_marker)
+                        goal_marker = Marker()
+                        goal_marker.header.frame_id = "odom"
+                        goal_marker.header.stamp = rospy.Time.now()
+                        goal_marker.ns = "pickgoal"
+                        goal_marker.id = 1000 + int(ids[i][0])
+                        goal_marker.type = Marker.SPHERE
+                        goal_marker.action = Marker.ADD
+                        goal_marker.pose.position.x = pick_goal[0]
+                        goal_marker.pose.position.y = pick_goal[1]
+                        goal_marker.pose.position.z = pick_goal[2]
+                        goal_marker.pose.orientation.x = 0.0
+                        goal_marker.pose.orientation.y = 0.0
+                        goal_marker.pose.orientation.z = 0.0
+                        goal_marker.pose.orientation.w = 1.0
+                        goal_marker.scale.x = 0.02
+                        goal_marker.scale.y = 0.02
+                        goal_marker.scale.z = 0.02
+                        goal_marker.color.r = 0.0
+                        goal_marker.color.g = 1.0
+                        goal_marker.color.b = 0.0
+                        goal_marker.color.a = 1.0
+                        self.marker_pub.publish(goal_marker)
 
                         # goal_marker = Marker()
                         # goal_marker.header.frame_id = "odom"

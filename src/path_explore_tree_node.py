@@ -43,6 +43,29 @@ class RetryUntilSuccess(py_trees.decorators.Decorator):
             return py_trees.common.Status.RUNNING
 
 
+# Condition to check if ArUco marker was detected
+class CheckArucoDetected(py_trees.behaviour.Behaviour):
+    def __init__(self, name="CheckArucoDetected"):
+        super().__init__(name)
+        self.blackboard = py_trees.blackboard.Client(name="ArucoCheck")
+        self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.READ)
+
+    def update(self):
+        try:
+            aruco_goal = getattr(self.blackboard, "aruco_goal")
+            if isinstance(aruco_goal, (list, tuple, np.ndarray)) and len(aruco_goal) == 3:
+                # Valid ArUco detected
+                rospy.loginfo(f"[CheckArucoDetected] ArUco found at: {aruco_goal}")
+                return py_trees.common.Status.SUCCESS
+            else:
+                # No valid ArUco detected
+                rospy.loginfo("[CheckArucoDetected] No ArUco detected, continuing exploration")
+                return py_trees.common.Status.FAILURE
+        except Exception as e:
+            rospy.logwarn(f"[CheckArucoDetected] Error checking ArUco: {e}")
+            return py_trees.common.Status.FAILURE
+
+
 # Simple behavior to set ArUco goal as planning goal
 class SetArucoAsGoal(py_trees.behaviour.Behaviour):
     def __init__(self, name="SetArucoAsGoal"):
@@ -86,26 +109,32 @@ if __name__ == "__main__":
     # Exploration behaviors
     scan = Explore("Scan")
     find_nbv_explore = FindNBV("FindNBV_Explore")
-    plan_explore = PlanPath("PlanPath_Explore", blackboard)
+    plan_explore = PlanPath("PlanPath_Explore", blackboard,goal_proximity=0.3)
     follow_explore = FollowPath("FollowPath_Explore")
     aruco_explore = ArucoDetector("ArucoDetector_Explore")
     
     # Intervention behaviors (separate instances)
-    plan_intervention = PlanPath("PlanPath_Intervention", blackboard)
+    plan_intervention = PlanPath("PlanPath_Intervention", blackboard,goal_proximity=0.6)
     follow_intervention = FollowPath("FollowPath_Intervention")
     aruco_intervention = ArucoDetector("ArucoDetector_Intervention")
     set_aruco_goal = SetArucoAsGoal("SetArucoAsGoal")
-    orient = Orient("Orient")
-    
+    orient_init = Orient("Orient", tolerance=0.1, damping=0.07)
+    # orient_aruco = Orient("Orient", tolerance=0.01, damping=0.07)
     # MoveBase behaviors
-    moveBase = MoveBase(name="MoveToArucoObject",damping=0.01,tolerance=0.05,weights=[10,10,10000,10000,10000,10000],use_baseOr=True)
+    # moveBase = MoveBase(name="MoveToArucoObject",damping=0.01,tolerance=0.28,weights=[10000,10,10000,10000,10000,10000],use_baseOr=False)
+    moveBase = MoveBase(name="MoveToArucoObject",damping=0.1,tolerance=0.32,weights=[100,10,10000,10000,10000,10000],use_baseOr=True)
     
     
-    moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.1374864875238509, z_lift=-0.20, goal_key="aruco_goal")
-    moveToBack1 = MoveToBack("RetreatWithObject", pos=-0.3272562135696976)
+    moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.14, z_lift=-0.20, goal_key="aruco_goal")
+    # moveToBack1 = MoveToBack("RetreatWithObject", pos=-0.3272562135696976)
+    moveToBack1 = MoveToBack("RetreatWithObject", back_joints=[-1.57, -0.5, -0.5, -1.57])
+
+    # Create retry decorators like in pick_place_tree.py
+    retry_moveBase = RetryUntilSuccess(child=moveBase)
+    retry_moveArm = RetryUntilSuccess(child=moveArm)
 
     ###################### EXPLORE SEQUENCE ######################
-    home_explore = MoveToHome("MoveHomeExplore", home_joints=[-0.5, -0.5, -0.5, 0.0])
+    home_explore = MoveToHome("MoveHomeExplore", home_joints=[1.57, -0.5, -0.5, 1.57])
     retry_home_explore = RetryUntilSuccess(home_explore, name="RetryHomeExplore")
 
     # Exploration: Scan in parallel with ArUco detection
@@ -115,28 +144,26 @@ if __name__ == "__main__":
     )
     scan_n_detect.add_children([scan, aruco_explore])
 
+    # Check if ArUco was detected after scanning
+    check_aruco = CheckArucoDetected("CheckArucoDetected")
+
+    # NBV and planning for continued exploration
     nbv_and_plan = py_trees.composites.Sequence("NBV+Plan", memory=True)
     nbv_and_plan.add_children([find_nbv_explore, plan_explore])
     retry_nbv_and_plan = RetryUntilSuccess(nbv_and_plan, name="RetryUntilPlanSuccess")
 
-    explore_sequence = py_trees.composites.Sequence("ExploreSequence", memory=True)
-    explore_sequence.add_children([
-        retry_home_explore,
-        scan_n_detect,
+    # Continue exploration sequence (when no ArUco detected)
+    continue_explore = py_trees.composites.Sequence("ContinueExplore", memory=True)
+    continue_explore.add_children([
         retry_nbv_and_plan,
         follow_explore
     ])
 
-    repeat_explore = py_trees.decorators.Repeat(
-        name="RepeatExplore",
-        num_success=20,
-        child=explore_sequence
-    )
-
     ###################### INTERVENTION SEQUENCE ######################
-    home_intervention = MoveToHome("MoveHomeIntervention", home_joints=[0.0, -0.5, -0.5, 0.0])
+    home_intervention = MoveToHome("MoveHomeIntervention", home_joints=[1.57, -0.5, -0.5, 1.57])
     retry_home_intervention = RetryUntilSuccess(home_intervention, name="RetryHomeIntervention")
-    retry_moveBack1 = RetryUntilSuccess(moveToBack1)
+    # retry_moveBack1 = RetryUntilSuccess(moveToBack1)
+    retry_moveBack1 = MoveToBack("RetreatWithObject", back_joints=[-1.57, -0.5, -0.5, -1.57])
 
     # INTERVENTION: Fresh detection + goal setting + planning + following + manipulation
     intervention_sequence = py_trees.composites.Sequence("Intervention", memory=True)
@@ -146,14 +173,46 @@ if __name__ == "__main__":
         set_aruco_goal,          # Convert aruco_goal to goals format for planning
         # plan_intervention,       # Plan path to ArUco area using converted goals
         # follow_intervention,     # Follow path to ArUco area
-        # orient,                  # Orient to face ArUco precisely
-        moveBase,                # Fine positioning to ArUco
-        moveArm,                 # Pick up object
-        retry_moveBack1          # Move back with object
+        orient_init,                  # Orient to face ArUco precisely
+        retry_moveBase,          # Fine positioning to ArUco with retry
+        # orient_aruco,
+        retry_moveArm,           # Pick up object with retry
+        # retry_moveBack1          # Move back with object
     ])
 
+    # Decision point: intervention if ArUco detected, otherwise continue exploration
+    decision_selector = py_trees.composites.Selector("Decision", memory=False)
+    
+    # Option 1: ArUco detected -> do intervention (terminates the loop)
+    aruco_detected_branch = py_trees.composites.Sequence("ArucoDetectedBranch", memory=True)
+    aruco_detected_branch.add_children([
+        check_aruco,           # SUCCESS if ArUco detected
+        intervention_sequence  # Do intervention if ArUco detected
+    ])
+    
+    # Option 2: No ArUco -> continue exploration
+    decision_selector.add_children([
+        aruco_detected_branch,  # Try this first
+        continue_explore        # Fallback to continue exploration
+    ])
+
+    # Main exploration cycle: home -> scan -> decision
+    explore_cycle = py_trees.composites.Sequence("ExploreCycle", memory=True)
+    explore_cycle.add_children([
+        retry_home_explore,
+        scan_n_detect,
+        decision_selector
+    ])
+
+    # Repeat exploration cycles until ArUco is found and intervention completes
+    repeat_explore = py_trees.decorators.Repeat(
+        name="RepeatExploreUntilIntervention",
+        num_success=20,  # Max 20 exploration cycles
+        child=explore_cycle
+    )
+
     ###################### ROOT SELECTOR ######################
-    # Simple root: just run exploration without ArUco gating
+    # Root: run exploration cycles with conditional intervention
     root = py_trees.composites.Sequence("Root", memory=True)
     root.add_child(repeat_explore)
 
@@ -170,6 +229,10 @@ if __name__ == "__main__":
     try:
         while not rospy.is_shutdown():
             behavior_tree.tick()
+            rospy.loginfo(f"[BB] goal: {blackboard.get('goal')}")
+            rospy.loginfo(f"[BB] aruco_goal: {blackboard.get('aruco_goal')}")
+            # rospy.loginfo(f"[BB] start_pos: {blackboard.get('start_pos')}")
+            # rospy.loginfo(f"[BB] drop_goal: {blackboard.get('drop_goal')}")
             if behavior_tree.root.status == py_trees.common.Status.SUCCESS:
                 rospy.loginfo("Behavior tree succeeded. Exiting.")
                 break

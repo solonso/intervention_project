@@ -6,7 +6,10 @@ import tf
 from nav_msgs.msg import Odometry, OccupancyGrid
 from geometry_msgs.msg import PoseStamped
 from planners.NextBestView import compute_NBV
-from scripts.turtlebot_online_path_planning_node import OnlinePlanner
+import sys
+import os
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+from turtlebot_online_path_planning_node import OnlinePlanner
 from geometry_msgs.msg import PoseArray, Pose,Point,Quaternion
 from visualization_msgs.msg import Marker,MarkerArray
 from nav_msgs.msg import Path
@@ -46,7 +49,8 @@ class FindNBV(py_trees.behaviour.Behaviour):
            odom_topic='/turtlebot/kobuki/odom',
            cmd_vel_topic='/turtlebot/kobuki/commands/velocity',
            dominion=np.array([-10.0, 10.0, -10.0, 10.0]),
-           robo_radius=0.22
+           robo_radius=0.22,
+           goal_proximity=0.3
        )
         return True
 

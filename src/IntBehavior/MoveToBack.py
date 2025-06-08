@@ -6,12 +6,15 @@ from mobilemanipulator import MobileManipulator
 from subtasks import *
 
 class MoveToBack(py_trees.behaviour.Behaviour):
-    def __init__(self, name="MoveToBack", pos=None):
+    def __init__(self, name="MoveToBack", back_joints=None):
         super().__init__(name)
+        self.back_joints = back_joints
+        if back_joints is None:
+            self.back_joints = [-1.57, -0.5, -0.5, -1.57]
+        
         self.tolerance = 0.01
         self.current_idx = 0
         self.tp = None
-        self.pos = pos
         self.robot = MobileManipulator()
         self.goals = []
         self.blackboard = py_trees.blackboard.Client(name="MoveToBackBB")
@@ -23,62 +26,14 @@ class MoveToBack(py_trees.behaviour.Behaviour):
 
 
     def setup(self):
-        if not self.blackboard.exists("lifted_pos"):
-            rospy.logwarn("[MoveToBack] lifted_pos missing on blackboard")
-            return False
-
-        lifted = np.array(self.blackboard.lifted_pos)
-        if lifted.size != 3:
-            rospy.logwarn(f"[MoveToBack] lifted_pos invalid: {lifted}")
-            return False
-
-        # Choose goal
-        if isinstance(self.pos, (list, tuple, np.ndarray)) and len(self.pos) == 3:
-            back_pos = np.array(self.pos)
-            rospy.loginfo("[MoveToBack] Using explicit goal position")
-        elif isinstance(self.pos, (float, int)):
-            back_pos = lifted.copy()
-            back_pos[0] = self.pos
-            rospy.loginfo("[MoveToBack] Using lifted position with x override")
-        else:
-            rospy.logwarn("[MoveToBack] Invalid 'pos' format")
-            return False
-
-        self.goals = [back_pos]
-        goal = back_pos.reshape(3, 1)
-
-        # if not self.blackboard.exists("lifted_pos"):
-        #     rospy.logwarn("[MoveToBack] lifted_pos missing on blackboard")
-        #     return False
-
-        # lifted = np.array(self.blackboard.lifted_pos)
-        # if lifted.size != 3:
-        #     rospy.logwarn(f"[MoveToBack] lifted_pos invalid: {lifted}")
-        #     return False
-
-        # # Construct goal preserving y, z; changing only x
-        # back_pos = lifted.copy()
-        # back_pos[0] = self.pos  # push back in x only
-        # self.goals = [back_pos]
-        # goal = back_pos.reshape(3, 1)
-
+        # Define tasks for moving joints to back position
+        self.goals = [np.array([0, 0, 0])]  # Dummy goal for TaskPriority
+        
         self.tasks = [
-            
-            # JointLimits("J1", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 1),
-            # JointLimits("J2", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 2),
-            # JointLimits("J3", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 3),
-            # JointLimits("J4", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 4),
-            # JointLimits("J5", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 5),
-            # JointLimits("J6", np.array([[0.0]]), np.array([0.5, 0.05, -0.5, 0.05]), 6),
-            
-            # Position3D("BackEE", goal, self.robot, link=6)
-            JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 0),
-            JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
-            JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.60, 0.001]), 2),
-            JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
-            JointPosition("Joint 2 Position", np.array([-0.5]), self.robot, joint=1),
-            JointPosition("Joint 3 Position", np.array([-0.5]), self.robot, joint=2),
-            Position3D("EE Position", goal, self.robot, link=6)
+            JointPosition("Joint 1 Position", np.array([self.back_joints[0]]), self.robot, joint=0),
+            JointPosition("Joint 2 Position", np.array([self.back_joints[1]]), self.robot, joint=1),
+            JointPosition("Joint 3 Position", np.array([self.back_joints[2]]), self.robot, joint=2),
+            # JointPosition("Joint 4 Position", np.array([self.back_joints[3]]), self.robot, joint=3),
         ]
 
         self.tp = TaskPriority(
@@ -87,37 +42,30 @@ class MoveToBack(py_trees.behaviour.Behaviour):
             tasks=self.tasks,
             tolerance=self.tolerance,
             use_timer=False,
-            weight=[1000000, 1000000, 1, 1, 1, 1], caller="MoveBack"
+            weight=[1e8, 1e8, 1.0, 1.0, 1.0, 1.0],
+            caller="MoveToBack"
         )
-
-        rospy.loginfo(f"[MoveToBack] Target pose: {goal.flatten().tolist()}")
-        rospy.loginfo("[MoveToBack] TaskPriority initialized")
         return True
 
     def update(self):
-        if self.tp is None:
-            setup_ok = self.setup()
-            if not setup_ok:
-                return py_trees.common.Status.FAILURE
-
         dq, err_norm = self.tp.run_control_step()
         self.tp.send_velocity(dq)
-        rospy.loginfo(f"[MoveToBack] err_norm: {err_norm:.4f}")
 
-        if err_norm < self.tolerance+1.8:
+        T = self.tp.robot.getEETransform()
+        rospy.loginfo(f"[MoveToBack] EE Position: x={T[0, 3]:.3f}, y={T[1, 3]:.3f}, z={T[2, 3]:.3f}")
+        rospy.loginfo(f"[MoveToBack] Error norm: {err_norm:.6f}")
+
+        task_errors = [np.linalg.norm(task.getError()) for task in self.tp.tasks]
+        timestamp = rospy.get_time()
+
+        if err_norm < self.tolerance:
+            self.current_idx = (self.current_idx + 1) % len(self.goals)
+            
+            # Clear goals from blackboard
             self.blackboard.aruco_goal = []
             self.blackboard.goal = []
-            rospy.loginfo("[MoveToBack] Reached back goal. Blackboard cleared.")
-            # Patch z-axis of start_pos with z from lifted_pos
-            if self.blackboard.exists("start_pos") and self.blackboard.exists("lifted_pos"):
-                start_pos = np.array(self.blackboard.start_pos)
-                lifted_pos = np.array(self.blackboard.lifted_pos)
-                if start_pos.size == 3 and lifted_pos.size == 3:
-                    patched_start = start_pos.copy()
-                    patched_start[2] = lifted_pos[2]  # override z
-                    self.blackboard.start_pos = patched_start.tolist()
-                    rospy.loginfo(f"[MoveToBack] Updated start_pos z to lifted z: {patched_start}")
-
+            rospy.loginfo("[MoveToBack] Reached back position. Blackboard cleared.")
+            
             return py_trees.common.Status.SUCCESS
         else:
             return py_trees.common.Status.RUNNING
