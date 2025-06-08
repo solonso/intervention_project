@@ -212,6 +212,16 @@ class CheckGoals(py_trees.behaviour.Behaviour):
         #     # If there are no goals, return SUCCESS
         #     self.logger.info("Not enough Goal points, Returning SUCCESS.")
         #     return py_trees.common.Status.SUCCESS
+
+        ###############FOR ARUCO GOAL########################
+        # if self.blackboard.get("aruco_goal") is not None:
+        #     x,y,z = self.blackboard.get("aruco_goal")
+        #     self.blackboard.set("goals", [[x, y-0.2,0]])  
+        #     self.blackboard.set("aruco_goal", None) 
+        #     rospy.logwarn(f"{self.name}: Aruco goal found. Skippinf FindNBV...")
+        #     return py_trees.common.Status.SUCCESS
+        #####################################################
+
         goals = self.blackboard.get("goals")
         if not goals:
             self.logger.info("No goal yet → RUNNING")

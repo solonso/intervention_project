@@ -21,6 +21,7 @@ from IntBehavior.MoveBase import MoveBase
 from IntBehavior.Aruco import ArucoDetector 
 from IntBehavior.MoveToBack import MoveToBack
 from IntBehavior.Orient import Orient
+from IntBehavior.DropArm import DropArm
 
 from PathBehavior.path_Explore import Explore 
 from PathBehavior.path_FindNBV import FindNBV 
@@ -91,6 +92,31 @@ class SetArucoAsGoal(py_trees.behaviour.Behaviour):
             return py_trees.common.Status.FAILURE
 
 
+# Behavior to set start_pos[0] as planning goal for returning home
+class SetReturnHomeGoal(py_trees.behaviour.Behaviour):
+    def __init__(self, name="SetReturnHomeGoal"):
+        super().__init__(name)
+        self.blackboard = py_trees.blackboard.Client(name="ReturnHomeBB")
+        self.blackboard.register_key("start_pos", access=py_trees.common.Access.READ)
+        self.blackboard.register_key("goals", access=py_trees.common.Access.WRITE)
+
+    def update(self):
+        try:
+            start_pos_list = getattr(self.blackboard, "start_pos", [])
+            if isinstance(start_pos_list, list) and len(start_pos_list) > 0:
+                x, y, z = start_pos_list[0]  # Use initial start position
+                # Set goal for path planning (z=0 for grid planning)
+                self.blackboard.goals = [[x, y, 0]]
+                rospy.loginfo(f"[SetReturnHomeGoal] Set return home goal to: [{x}, {y}, 0]")
+                return py_trees.common.Status.SUCCESS
+            else:
+                rospy.logwarn("[SetReturnHomeGoal] No valid start_pos list or empty list")
+                return py_trees.common.Status.FAILURE
+        except Exception as e:
+            rospy.logwarn(f"[SetReturnHomeGoal] Error: {e}")
+            return py_trees.common.Status.FAILURE
+
+
 if __name__ == "__main__":
 
     py_trees.logging.level = py_trees.logging.Level.DEBUG
@@ -101,9 +127,11 @@ if __name__ == "__main__":
     blackboard.register_key("goal", access=py_trees.common.Access.WRITE)
     blackboard.register_key("aruco_goal", access=py_trees.common.Access.WRITE)
     blackboard.register_key("goals", access=py_trees.common.Access.WRITE)
+    blackboard.register_key("start_pos", access=py_trees.common.Access.WRITE)
     blackboard.set("goal", [])
     blackboard.set("aruco_goal", [])
     blackboard.set("goals", [])
+    blackboard.set("start_pos", [])  # Initialize as empty list
 
     ###################### SEPARATE INSTANCES FOR EACH BRANCH ######################
     # Exploration behaviors
@@ -114,27 +142,35 @@ if __name__ == "__main__":
     aruco_explore = ArucoDetector("ArucoDetector_Explore")
     
     # Intervention behaviors (separate instances)
-    plan_intervention = PlanPath("PlanPath_Intervention", blackboard,goal_proximity=0.6)
+    # plan_intervention = PlanPath("PlanPath_Intervention", blackboard,goal_proximity=0.6)
+    plan_intervention = PlanPath("PlanPath_Intervention", blackboard,goal_proximity=0.7)
     follow_intervention = FollowPath("FollowPath_Intervention")
     aruco_intervention = ArucoDetector("ArucoDetector_Intervention")
     set_aruco_goal = SetArucoAsGoal("SetArucoAsGoal")
-    orient_init = Orient("Orient", tolerance=0.1, damping=0.07)
-    # orient_aruco = Orient("Orient", tolerance=0.01, damping=0.07)
+    set_return_home_goal = SetReturnHomeGoal("SetReturnHomeGoal")
+    orient_init = Orient("Orient", tolerance=0.1, damping=0.07, goal_source="aruco_goal")
+    orient_home = Orient("OrientHome", tolerance=0.1, damping=0.07, goal_source="start_pos", start_pos_index=0)
+    # orient_aruco = Orient("Orient", tolerance=0.01, damping=0.07, goal_source="aruco_goal")
+    # Example: Orient to initial start position: Orient("OrientHome", goal_source="start_pos", start_pos_index=0)
+    # Example: Orient to latest start position: Orient("OrientLatest", goal_source="start_pos", start_pos_index=-1)
     # MoveBase behaviors
     # moveBase = MoveBase(name="MoveToArucoObject",damping=0.01,tolerance=0.28,weights=[10000,10,10000,10000,10000,10000],use_baseOr=False)
     moveBase = MoveBase(name="MoveToArucoObject",damping=0.1,tolerance=0.32,weights=[100,10,10000,10000,10000,10000],use_baseOr=True)
     
     
     moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.14, z_lift=-0.20, goal_key="aruco_goal")
+    # dropArm = MoveArm("DropObject", suction_on=False, z_offset=-0.14, z_lift=0.20, goal_key="start_pos", start_pos_index=-1)
+    dropArm = DropArm("DropObject", suction_on=False, drop_joints=[1.57, -0.75, -0.5, 1.57], home_joints=[1.57, -0.5, -0.5, 1.57])
     # moveToBack1 = MoveToBack("RetreatWithObject", pos=-0.3272562135696976)
     moveToBack1 = MoveToBack("RetreatWithObject", back_joints=[-1.57, -0.5, -0.5, -1.57])
 
     # Create retry decorators like in pick_place_tree.py
     retry_moveBase = RetryUntilSuccess(child=moveBase)
     retry_moveArm = RetryUntilSuccess(child=moveArm)
+    retry_dropArm = RetryUntilSuccess(child=dropArm)
 
     ###################### EXPLORE SEQUENCE ######################
-    home_explore = MoveToHome("MoveHomeExplore", home_joints=[1.57, -0.5, -0.5, 1.57])
+    home_explore = MoveToHome("MoveHomeExplore", home_joints=[1.57, 0.0, -1.57, 1.57])
     retry_home_explore = RetryUntilSuccess(home_explore, name="RetryHomeExplore")
 
     # Exploration: Scan in parallel with ArUco detection
@@ -162,6 +198,8 @@ if __name__ == "__main__":
     ###################### INTERVENTION SEQUENCE ######################
     home_intervention = MoveToHome("MoveHomeIntervention", home_joints=[1.57, -0.5, -0.5, 1.57])
     retry_home_intervention = RetryUntilSuccess(home_intervention, name="RetryHomeIntervention")
+    retry_home_intervention_2 = RetryUntilSuccess(home_intervention, name="RetryHomeIntervention_2")
+
     # retry_moveBack1 = RetryUntilSuccess(moveToBack1)
     retry_moveBack1 = MoveToBack("RetreatWithObject", back_joints=[-1.57, -0.5, -0.5, -1.57])
 
@@ -169,7 +207,7 @@ if __name__ == "__main__":
     intervention_sequence = py_trees.composites.Sequence("Intervention", memory=True)
     intervention_sequence.add_children([
         retry_home_intervention,
-        aruco_intervention,       # Fresh ArUco detection for intervention
+        # aruco_intervention,       # Fresh ArUco detection for intervention
         set_aruco_goal,          # Convert aruco_goal to goals format for planning
         # plan_intervention,       # Plan path to ArUco area using converted goals
         # follow_intervention,     # Follow path to ArUco area
@@ -177,7 +215,14 @@ if __name__ == "__main__":
         retry_moveBase,          # Fine positioning to ArUco with retry
         # orient_aruco,
         retry_moveArm,           # Pick up object with retry
-        # retry_moveBack1          # Move back with object
+        retry_moveBack1,         # Move back with object
+        set_return_home_goal,    # Set start_pos[0] as goal for return home
+        plan_intervention,       # Plan path back to start position
+        follow_intervention,     # Follow path back to start position  
+        orient_home,            # Orient to home
+        retry_home_intervention_2, # Retry home intervention
+        retry_dropArm           # Drop object at start position
+        
     ])
 
     # Decision point: intervention if ArUco detected, otherwise continue exploration
@@ -231,7 +276,12 @@ if __name__ == "__main__":
             behavior_tree.tick()
             rospy.loginfo(f"[BB] goal: {blackboard.get('goal')}")
             rospy.loginfo(f"[BB] aruco_goal: {blackboard.get('aruco_goal')}")
-            # rospy.loginfo(f"[BB] start_pos: {blackboard.get('start_pos')}")
+            start_pos_list = blackboard.get('start_pos')
+            rospy.loginfo(f"[BB] start_pos list: {len(start_pos_list) if isinstance(start_pos_list, list) else 'invalid'} positions")
+            if isinstance(start_pos_list, list) and len(start_pos_list) > 0:
+                rospy.loginfo(f"[BB] start_pos[0] (initial): {start_pos_list[0]}")
+                if len(start_pos_list) > 1:
+                    rospy.loginfo(f"[BB] start_pos[-1] (latest): {start_pos_list[-1]}")
             # rospy.loginfo(f"[BB] drop_goal: {blackboard.get('drop_goal')}")
             if behavior_tree.root.status == py_trees.common.Status.SUCCESS:
                 rospy.loginfo("Behavior tree succeeded. Exiting.")

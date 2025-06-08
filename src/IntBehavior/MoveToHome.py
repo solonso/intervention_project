@@ -28,18 +28,11 @@ class MoveToHome(py_trees.behaviour.Behaviour):
         rospy.sleep(1.0)
 
     def setup(self):
-        # (Optional) TF-based transformation of goal to base frame can be enabled here
-
         # Define tasks for moving joints to home
         self.tasks = [
             JointPosition("Joint 1 Position", np.array([self.home_joints[0]]), self.robot, joint=0),
-            # JointPosition("Joint 2 Position", self.home_joints[0], self.robot, joint=1),
+            # JointPosition("Joint 2 Position", np.array([self.home_joints[1]]), self.robot, joint=1),
             JointPosition("Joint 3 Position", np.array([self.home_joints[2]]), self.robot, joint=2),
-
-            # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 0),
-            # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.5, 0.001, -0.70, 0.001]), 1),
-            # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.001, -0.60, 0.001]), 2),
-            # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.001, -1.5708, 0.001]), 3),
         ]
 
         self.tp = TaskPriority(
@@ -68,14 +61,32 @@ class MoveToHome(py_trees.behaviour.Behaviour):
         if err_norm < self.tolerance:
             self.current_idx = (self.current_idx + 1) % len(self.goals)
 
+            # Get current robot position (EE transform)
+            current_pos = np.array([T[0, 3], T[1, 3], T[2, 3]])
+            
+            # Apply offset (same as before)
+            adjusted_goal = current_pos.copy()
+            adjusted_goal[0] -= 2 * 0.3272562135696976
+
+            # Store as list on blackboard (append instead of overwrite)
             self.blackboard = py_trees.blackboard.Client(name="MoveToHome", namespace=None)
             self.blackboard.register_key("start_pos", access=py_trees.common.Access.WRITE)
+            
+            # Get existing start_pos list or create new one
+            try:
+                current_start_pos = getattr(self.blackboard, "start_pos", [])
+                if not isinstance(current_start_pos, list):
+                    current_start_pos = []
+            except:
+                current_start_pos = []
+            
+            # Append new position to the list
+            current_start_pos.append(adjusted_goal.tolist())
+            self.blackboard.start_pos = current_start_pos
 
-            adjusted_goal = self.goals[0].copy()
-            adjusted_goal[0] -= 2 * 0.3272562135696976
-            self.blackboard.start_pos = adjusted_goal.tolist()
-
-            rospy.loginfo(f"[MoveToHome] start_pos saved: {self.blackboard.start_pos}")
+            rospy.loginfo(f"[MoveToHome] Added start_pos[{len(current_start_pos)-1}]: {adjusted_goal.tolist()}")
+            rospy.loginfo(f"[MoveToHome] Total start positions: {len(current_start_pos)}")
+            
             return py_trees.common.Status.SUCCESS
         else:
             return py_trees.common.Status.RUNNING

@@ -8,13 +8,14 @@ from subtasks import *
 from visualization_msgs.msg import Marker
 
 class MoveArm(py_trees.behaviour.Behaviour):
-    def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03, goal_key="goal"):
+    def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03, goal_key="goal", start_pos_index=None):
         super().__init__(name)
         self.tolerance = 0.01
         self.z_offset = z_offset       # approach offset
         self.z_lift = z_lift           # lift offset after suction
         self.suction_on = suction_on
         self.goal_key = goal_key
+        self.start_pos_index = start_pos_index  # which index to use from start_pos list
 
         self.robot = MobileManipulator()
         self.tp = None
@@ -23,21 +24,64 @@ class MoveArm(py_trees.behaviour.Behaviour):
         self.phase = "approach"
 
         self.blackboard = py_trees.blackboard.Client(name="blackboard")
-        self.blackboard.register_key(key=self.goal_key, access=py_trees.common.Access.READ)
+        
+        # Register the goal_key if it's not start_pos
+        if self.goal_key != "start_pos":
+            self.blackboard.register_key(key=self.goal_key, access=py_trees.common.Access.READ)
+        
+        # Always register start_pos since dropArm might use it
+        self.blackboard.register_key("start_pos", access=py_trees.common.Access.READ)
         self.marker_pub = rospy.Publisher("/aruco_marker", Marker, queue_size=10)
 
     def initialise(self):
         self.tp = None
         self.phase = "approach"
+        
+        rospy.loginfo(f"[MoveArm] {self.name} initialising with goal_key='{self.goal_key}', start_pos_index={self.start_pos_index}")
 
         try:
-            goal = np.array(getattr(self.blackboard, self.goal_key))
-            if goal.size != 3:
-                self.logger.warning(f"[MoveArm] Invalid goal: {goal}")
-                return
-            self.goal = goal.reshape(3, 1)
+            if self.goal_key == "start_pos":
+                # Handle start_pos list like Orient does
+                rospy.loginfo(f"[MoveArm] Reading start_pos list from blackboard...")
+                start_pos_list = getattr(self.blackboard, "start_pos", [])
+                rospy.loginfo(f"[MoveArm] Got start_pos_list: {start_pos_list}")
+                
+                if not isinstance(start_pos_list, list) or len(start_pos_list) == 0:
+                    self.logger.warning(f"[MoveArm] Invalid or empty start_pos list: {start_pos_list}")
+                    return
+                
+                # Use specified index or default to 0 (initial start position)
+                index = self.start_pos_index if self.start_pos_index is not None else 0
+                rospy.loginfo(f"[MoveArm] Using index {index} from start_pos list")
+                
+                if index >= len(start_pos_list):
+                    self.logger.warning(f"[MoveArm] start_pos index {index} out of range (list size: {len(start_pos_list)})")
+                    return
+                
+                goal_array = np.array(start_pos_list[index])
+                rospy.loginfo(f"[MoveArm] Goal array from start_pos[{index}]: {goal_array}, size: {goal_array.size}")
+                
+                if goal_array.size != 3:
+                    self.logger.warning(f"[MoveArm] Invalid start_pos[{index}]: {goal_array}")
+                    return
+                self.goal = goal_array.reshape(3, 1)
+                rospy.loginfo(f"[MoveArm] Using start_pos[{index}]: {goal_array}")
+                
+            else:
+                # Handle regular goal keys (aruco_goal, goal, etc.)
+                rospy.loginfo(f"[MoveArm] Reading {self.goal_key} from blackboard...")
+                goal = np.array(getattr(self.blackboard, self.goal_key))
+                if goal.size != 3:
+                    self.logger.warning(f"[MoveArm] Invalid {self.goal_key}: {goal}")
+                    return
+                self.goal = goal.reshape(3, 1)
+                rospy.loginfo(f"[MoveArm] Using {self.goal_key}: {goal}")
+                
         except Exception as e:
-            self.logger.warning(f"[MoveArm] Failed to read goal: {e}")
+            rospy.logerr(f"[MoveArm] Failed to read {self.goal_key}: {e}")
+            rospy.logerr(f"[MoveArm] Exception details: {type(e).__name__}: {str(e)}")
+            import traceback
+            rospy.logerr(f"[MoveArm] Full traceback: {traceback.format_exc()}")
             return
 
         approach_goal = self.goal.copy()
@@ -55,7 +99,8 @@ class MoveArm(py_trees.behaviour.Behaviour):
         self.tp = TaskPriority(robot=self.robot, goals=[approach_goal], tasks=self.tasks,
                                tolerance=self.tolerance, use_timer=False,
                                weight=[1e8, 1e8, 1, 1, 1, 1], caller="MoveArm")
-        self.logger.info("[MoveArm] TaskPriority initialized for approach.")
+        rospy.loginfo(f"[MoveArm] {self.name} TaskPriority initialized successfully for approach with goal: {approach_goal.flatten()}")
+        rospy.loginfo(f"[MoveArm] {self.name} initialise() completed successfully")
 
     def pub_marker(self, goal):
         goal_marker = Marker()
@@ -82,10 +127,27 @@ class MoveArm(py_trees.behaviour.Behaviour):
         self.marker_pub.publish(goal_marker)
 
     def update(self):
+        rospy.loginfo_throttle(1.0, f"[MoveArm] {self.name} update() called - goal_key: {self.goal_key}, tp: {self.tp is not None}, has_goal: {hasattr(self, 'goal')}")
+        
+        # Force re-initialization for dropArm that uses start_pos
+        if self.goal_key == "start_pos":
+            rospy.loginfo_throttle(1.0, f"[MoveArm] {self.name} is start_pos type, forcing re-init")
+            self.tp = None
+            
         if self.tp is None:
+            rospy.loginfo(f"[MoveArm] {self.name} calling initialise() because tp is None")
             self.initialise()
             if self.tp is None:
+                rospy.logerr(f"[MoveArm] {self.name} initialise() failed - tp is still None!")
                 return py_trees.common.Status.FAILURE
+            else:
+                rospy.loginfo(f"[MoveArm] {self.name} initialise() succeeded!")
+        
+        # Debug: Show current goal info
+        if hasattr(self, 'goal') and self.goal is not None:
+            rospy.loginfo_throttle(2.0, f"[MoveArm] {self.name} working toward goal: {self.goal.flatten()}")
+        else:
+            rospy.logwarn_throttle(2.0, f"[MoveArm] {self.name} has no goal set!")
 
         dq, err_norm = self.tp.run_control_step()
         self.tp.send_velocity(dq)
