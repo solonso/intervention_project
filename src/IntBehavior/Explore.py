@@ -11,7 +11,7 @@ class Explore(py_trees.behaviour.Behaviour):
         super(Explore, self).__init__(name)
         self.cmd_pub = None
         self.rate = None
-        # self.bridge_pub =  rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
+        self.bridge_pub = rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
         self.stitch_time = rospy.get_param("~stitch_time", 2)     # How often to stitch while scanning
         self.exploration_cloud_pub = rospy.Publisher('/exploration_cloud_in', PointCloud2, queue_size=1)
         rospy.Timer(rospy.Duration(self.stitch_time), self.stitch_cb)
@@ -63,7 +63,7 @@ class Explore(py_trees.behaviour.Behaviour):
 
         rospy.loginfo(f"{self.name}: Starting segmented 360° rotation with 5 scans.")
         self.scanning = True
-        # self.bridge_pub.publish(True)  # Uncomment if using point cloud bridge
+        self.bridge_pub.publish(Bool(data=True))  # Activate point cloud bridge for octomap
 
         for i in range(5):
             rospy.loginfo(f"{self.name}: Rotating to segment {i+1}/5.")
@@ -88,7 +88,7 @@ class Explore(py_trees.behaviour.Behaviour):
 
         self.scanning = False
         rospy.set_param("/scan_mode", False)
-        # self.bridge_pub.publish(False)  # Uncomment if using point cloud bridge
+        self.bridge_pub.publish(Bool(data=False))  # Deactivate point cloud bridge
 
         # Final stop
         cmd.angular.z = 0
@@ -133,6 +133,12 @@ class Explore(py_trees.behaviour.Behaviour):
         cmd = Twist()
         cmd.angular.z = 0
         self.cmd_pub.publish(cmd)
+        
+        # Make sure bridge is deactivated when behavior terminates
+        if hasattr(self, 'bridge_pub'):
+            self.bridge_pub.publish(Bool(data=False))
+            rospy.loginfo(f"{self.name}: Deactivated bridge on termination.")
+            
         rospy.loginfo(f"{self.name}: Terminating behavior.")
 
 

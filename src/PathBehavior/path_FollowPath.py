@@ -4,6 +4,7 @@ import py_trees
 import tf
 import numpy as np
 from nav_msgs.msg import Path
+from std_msgs.msg import Bool
 from path_controllers.PidController import PidController
 from visualization_msgs.msg import Marker,MarkerArray
 
@@ -18,11 +19,16 @@ class FollowPath(py_trees.behaviour.Behaviour):
         self.timer = None
         self.path_received = False
 
-        # Add publishers for clearing RViz visuals
+        # Add publishers for clearing RViz visuals and controlling bridge
         self.tree_pub = rospy.Publisher("/turtlebot/rrt_tree", MarkerArray, queue_size=1, latch=True)
         self.path_pub = rospy.Publisher("/turtlebot/planning_path", Path, queue_size=1, latch=True)
+        self.bridge_pub = rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
         
     def initialise(self):
+        # Deactivate bridge during path following - no need for continuous mapping
+        self.bridge_pub.publish(Bool(data=False))
+        rospy.loginfo("[FollowPlannedPath] Deactivated bridge - no mapping during path following")
+        
         try:
             rospy.loginfo("[FollowPlannedPath] Waiting for path...")
             msg = rospy.wait_for_message("/turtlebot/planned_path", Path, timeout=5.0)

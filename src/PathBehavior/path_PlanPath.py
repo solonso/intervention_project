@@ -6,6 +6,7 @@ from geometry_msgs.msg import Pose,PoseStamped
 from nav_msgs.msg import Path
 import py_trees
 from nav_msgs.msg import Odometry
+from std_msgs.msg import Bool
 # from online_planning_conti import compute_path
 # from online_planning_conti import StateValidityChecker
 import sys
@@ -39,6 +40,7 @@ class PlanPath(py_trees.behaviour.Behaviour):
 
         
         self.planner=Planner(self.blackboard,robo_radius=0.19,goal_proximity=goal_proximity,p=p)
+        self.bridge_pub = rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
 
         self.waypoints=[]
         
@@ -69,6 +71,11 @@ class PlanPath(py_trees.behaviour.Behaviour):
 
     def initialise(self):
         self.logger.debug("  %s [PlanPath::initialise()]" % self.name)
+        # Activate bridge to ensure planner has access to occupancy grid map
+        self.bridge_pub.publish(Bool(data=True))
+        rospy.loginfo(f"[{self.name}] Activated bridge for path planning")
+        rospy.sleep(0.5)  # Brief pause to let map data flow
+        
         self.planner=Planner(self.blackboard,robo_radius=0.20,goal_proximity=self.goal_proximity,p=self.p)
         self.planner.waypoints=self.waypoints
 
@@ -80,6 +87,12 @@ class PlanPath(py_trees.behaviour.Behaviour):
             ###################Comment following FOR DEBUGING##########################
             if(len(self.blackboard.goals)==0):
                 return py_trees.common.Status.FAILURE
+            
+            # Ensure bridge is active before planning
+            if not self.planner.online_planner.svc.there_is_map:
+                rospy.logwarn(f"[{self.name}] No map available, ensuring bridge is active...")
+                self.bridge_pub.publish(Bool(data=True))
+                return py_trees.common.Status.RUNNING
              
             path:Path=self.planner.plan(self.blackboard.goals[0])
             ###########################################################################

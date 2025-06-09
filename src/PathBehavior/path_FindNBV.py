@@ -5,6 +5,7 @@ import numpy as np
 import tf
 from nav_msgs.msg import Odometry, OccupancyGrid
 from geometry_msgs.msg import PoseStamped
+from std_msgs.msg import Bool
 from planners.NextBestView import compute_NBV
 import sys
 import os
@@ -23,7 +24,7 @@ class FindNBV(py_trees.behaviour.Behaviour):
         self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.WRITE)
 
         self.goal_pub = None
-        # self.bridge_pub = None
+        self.bridge_pub = rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
         self.map = None
         self.current_pose = None
         self.planner = None
@@ -55,10 +56,9 @@ class FindNBV(py_trees.behaviour.Behaviour):
         return True
 
     def initialise(self):
-        # self.bridge_pub.publish(Bool(True))  # Enable pointcloud update to receive map
+        self.bridge_pub.publish(Bool(data=True))  # Enable pointcloud update to receive map
         rospy.loginfo(f"{self.name}: Waiting for map and odom...")
-        # rospy.wait_for_message("/turtlebot/odom_ground_truth", Odometry)
-        # rospy.sleep(0.2)
+        rospy.sleep(1.0)  # Give time for mapping system to initialize
  
     def update(self):
         # self.bridge_pub.publish(Bool(True))
@@ -166,10 +166,8 @@ class FindNBV(py_trees.behaviour.Behaviour):
 
 
     def terminate(self, new_status):
-        # rospy.loginfo(f"{self.name}: Terminating.")
-
-        # re‑enable the point‑cloud bridge for the next Explore action
-        # self.bridge_pub.publish(Bool(True))
+        # Keep bridge active for next exploration cycle
+        self.bridge_pub.publish(Bool(data=True))
         self.cleanup()
         rospy.loginfo(f"{self.name}: Terminating.")
 
