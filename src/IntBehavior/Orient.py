@@ -6,12 +6,13 @@ from subtasks import *
 import rospy
 
 class Orient(py_trees.behaviour.Behaviour):
-    def __init__(self, name="Orient", tolerance=0.05, damping=0.07, goal_source="aruco_goal", start_pos_index=None):
+    def __init__(self, name="Orient", tolerance=0.05, damping=0.07, goal_source="aruco_goal", start_pos_index=None, angle_offset=0.0):
         super().__init__(name)
         self.tolerance = tolerance
         self.damping = damping
         self.robot = MobileManipulator()
         self.tp = None
+        self.angle_offset = angle_offset  # Angle offset in radians to position ArUco in workspace
         self.goal = None
         self.desired_yaw = None
         self.goal_source = goal_source  # "aruco_goal" or "start_pos"
@@ -71,6 +72,11 @@ class Orient(py_trees.behaviour.Behaviour):
         dx = goal_pos[0] - robot_pose[0]
         dy = goal_pos[1] - robot_pose[1]
         self.desired_yaw = np.arctan2(dy, dx)
+        
+        # Apply angle offset to position ArUco within arm workspace
+        if self.angle_offset != 0.0:
+            self.desired_yaw += self.angle_offset
+            rospy.loginfo(f"[Orient] Applied angle offset of {np.degrees(self.angle_offset):.1f}° for workspace positioning")
 
         # Create tasks for orientation only (no position control)
         self.tasks = [
@@ -93,7 +99,9 @@ class Orient(py_trees.behaviour.Behaviour):
             damping=self.damping
         )
         
-        rospy.loginfo(f"[Orient] Orienting to face {self.goal_source} at angle {np.degrees(self.desired_yaw):.1f}°")
+        base_angle = np.degrees(self.desired_yaw - self.angle_offset)
+        final_angle = np.degrees(self.desired_yaw)
+        rospy.loginfo(f"[Orient] Base angle to {self.goal_source}: {base_angle:.1f}°, Final angle with offset: {final_angle:.1f}°")
 
     def update(self):
         if self.tp is None:
@@ -114,7 +122,7 @@ class Orient(py_trees.behaviour.Behaviour):
             
         # rospy.loginfo_throttle(1.0, f"[Orient] Yaw error: {np.degrees(yaw_error):.1f}°")
         rospy.loginfo(f"[Orient]  Error{err_norm}")
-        if err_norm < self.tolerance:  # 5 degree tolerance
+        if round(err_norm,2) < self.tolerance:  # 5 degree tolerance
             rospy.loginfo("[Orient] Orientation achieved!")
             return py_trees.common.Status.SUCCESS
             

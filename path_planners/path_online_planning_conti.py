@@ -405,9 +405,10 @@ class Conti_Planner:
 
     def sample_random_point(self):
         if np.random.random() < self.p:
-            return (self.goal[0], self.goal[1], np.random.uniform(-np.pi, np.pi)) #works better need to find why
-            # return (self.goal[0], self.goal[1],self.goal[2]) # not working well for particular yaw
+            # Goal-biased sampling with p probability (your p=0.7 = 70% goal bias)
+            return (self.goal[0], self.goal[1], np.random.uniform(-np.pi, np.pi))
         else:
+            # Random exploration sampling with (1-p) probability (30% random)
             while True:
                 x = np.random.uniform(self.dominion[0], self.dominion[1])
                 y = np.random.uniform(self.dominion[2], self.dominion[3])
@@ -422,7 +423,7 @@ class Conti_Planner:
         return np.linalg.norm(np.array(a[:2]) - np.array(b[:2])) <= tol
  
 
-def compute_path(start_p, goal_p, goal_proximity, state_validity_checker, dominion, max_iterations=1000):
+def compute_path(start_p, goal_p, goal_proximity, state_validity_checker, dominion,p=0.5, max_iterations=1000):
     if not state_validity_checker.is_valid(start_p):
         return []
 
@@ -431,10 +432,10 @@ def compute_path(start_p, goal_p, goal_proximity, state_validity_checker, domini
         goal=goal_p,
         goal_proximity=goal_proximity,
         state_validity_checker=state_validity_checker,
-        max_iterations=1000,
+        max_iterations=max_iterations,
         dominion=dominion,
         dq=0.2,
-        p=0.5
+        p=p
     ) 
     raw_path = planner.compute_path(goal_p)
     if state_validity_checker.check_path([p[:2] for p in raw_path]):

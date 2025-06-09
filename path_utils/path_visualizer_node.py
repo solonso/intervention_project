@@ -14,7 +14,7 @@ class Visualizer:
         rospy.Subscriber("/nbv_candidates_data", PoseArray, self.cbk_candidates)
         rospy.Subscriber("/nbv_selected_pose", PoseStamped, self.cbk_selected_pose)
         rospy.Subscriber("/pure_pursuit/lookahead_point", Point, self.cbk_pure_pursuit_goal)
-        rospy.Subscriber("/turtlebot/kobuki/odom", Odometry, self.cbk_odom)
+        rospy.Subscriber("/turtlebot/kobuki/odom_ground_truth", Odometry, self.cbk_odom)
 
     def cbk_odom(self, msg):
         self.robot_position = msg.pose.pose.position

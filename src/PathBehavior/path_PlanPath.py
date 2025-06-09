@@ -20,7 +20,7 @@ from geometry_msgs.msg import PoseStamped
 # Behavior for planning path
 class PlanPath(py_trees.behaviour.Behaviour):
     
-    def __init__(self, name,blackboard,goal_proximity):
+    def __init__(self, name,blackboard,goal_proximity,p):
         super(PlanPath, self).__init__(name)
         
         #, [2.4, 3.15],[0.7, 2.5], 1st three goals are pickup places, last one is droping place
@@ -30,7 +30,7 @@ class PlanPath(py_trees.behaviour.Behaviour):
         # planner class object
         self.odom_sub = rospy.Subscriber('/turtlebot/kobuki/odom', Odometry, self.odom_callback)
         self.current_pos = None
-
+        self.p=p
         ####
         self.failed_goal     = None   # last goal that failed
         self.failed_attempts = 0
@@ -38,7 +38,7 @@ class PlanPath(py_trees.behaviour.Behaviour):
         ####
 
         
-        self.planner=Planner(self.blackboard,robo_radius=0.19,goal_proximity=goal_proximity)
+        self.planner=Planner(self.blackboard,robo_radius=0.19,goal_proximity=goal_proximity,p=p)
 
         self.waypoints=[]
         
@@ -69,7 +69,7 @@ class PlanPath(py_trees.behaviour.Behaviour):
 
     def initialise(self):
         self.logger.debug("  %s [PlanPath::initialise()]" % self.name)
-        self.planner=Planner(self.blackboard,robo_radius=0.20,goal_proximity=self.goal_proximity)
+        self.planner=Planner(self.blackboard,robo_radius=0.20,goal_proximity=self.goal_proximity,p=self.p)
         self.planner.waypoints=self.waypoints
 
     def update(self):
@@ -133,7 +133,7 @@ class PlanPath(py_trees.behaviour.Behaviour):
 
 # simple planner class, replace with your RRT path planner
 class Planner:
-    def __init__(self,blackboard,robo_radius,goal_proximity):
+    def __init__(self,blackboard,robo_radius,goal_proximity,p):
         # initialize planner params
         self.path=Path()
         self.robo_radius =robo_radius
@@ -141,7 +141,7 @@ class Planner:
         self.blackboard=blackboard
         self.waypoints=[] 
         self.current_pos = None 
-        self.online_planner = OnlinePlanner(gridmap_topic='/projected_map',odom_topic='/turtlebot/kobuki/odom', cmd_vel_topic='/turtlebot/kobuki/commands/velocity', dominion=np.array([-10.0, 10.0, -10.0, 10.0]), robo_radius=self.robo_radius, goal_proximity=goal_proximity)
+        self.online_planner = OnlinePlanner(gridmap_topic='/projected_map',odom_topic='/turtlebot/kobuki/odom', cmd_vel_topic='/turtlebot/kobuki/commands/velocity', dominion=np.array([-10.0, 10.0, -10.0, 10.0]), robo_radius=self.robo_radius, goal_proximity=goal_proximity,p=p)
         self.odom_sub = rospy.Subscriber('/turtlebot/kobuki/odom', Odometry, self.odom_callback)
         # self.move_goal_sub = rospy.Subscriber("/move_base_simple/goal", PoseStamped, self.get_goal) 
         

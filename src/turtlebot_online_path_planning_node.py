@@ -16,7 +16,7 @@ from path_planners.path_online_planning_conti import StateValidityChecker, compu
 class OnlinePlanner:
 
     # OnlinePlanner Constructor
-    def __init__(self, gridmap_topic, odom_topic, cmd_vel_topic, dominion, robo_radius, goal_proximity=0.3):
+    def __init__(self, gridmap_topic, odom_topic, cmd_vel_topic, dominion, robo_radius, goal_proximity=0.3,p=0.6):
 
         # ATTRIBUTES
         # List of points which define the plan. None if there is no plan
@@ -32,7 +32,8 @@ class OnlinePlanner:
         # Dominion [min_x_y, max_x_y] in which the path planner will sample configurations                           
         self.dominion = dominion
         # Goal proximity threshold for path planning
-        self.goal_proximity = goal_proximity                                        
+        self.goal_proximity = goal_proximity      
+        self.p = p                                  
 
         # CONTROLLER PARAMETERS
         # Proportional linear velocity controller gain
@@ -149,6 +150,7 @@ class OnlinePlanner:
             start_p=current,
             goal_p=self.goal,
             goal_proximity=self.goal_proximity,
+            p=self.p,
             state_validity_checker=self.svc,
             dominion=self.dominion,
             max_iterations=1000

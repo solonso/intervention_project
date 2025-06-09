@@ -101,19 +101,23 @@ class SetReturnHomeGoal(py_trees.behaviour.Behaviour):
         self.blackboard.register_key("goals", access=py_trees.common.Access.WRITE)
 
     def update(self):
+        rospy.loginfo(f" [SetReturnHomeGoal] Called - checking start_pos")
         try:
             start_pos_list = getattr(self.blackboard, "start_pos", [])
+            rospy.loginfo(f" [SetReturnHomeGoal] Found start_pos_list: {start_pos_list}")
+            rospy.loginfo(f" [SetReturnHomeGoal] start_pos_list type: {type(start_pos_list)}, length: {len(start_pos_list) if isinstance(start_pos_list, list) else 'N/A'}")
+            
             if isinstance(start_pos_list, list) and len(start_pos_list) > 0:
                 x, y, z = start_pos_list[0]  # Use initial start position
                 # Set goal for path planning (z=0 for grid planning)
                 self.blackboard.goals = [[x, y, 0]]
-                rospy.loginfo(f"[SetReturnHomeGoal] Set return home goal to: [{x}, {y}, 0]")
+                rospy.loginfo(f" [SetReturnHomeGoal]  SUCCESS: Set return home goal to: [{x}, {y}, 0]")
                 return py_trees.common.Status.SUCCESS
             else:
-                rospy.logwarn("[SetReturnHomeGoal] No valid start_pos list or empty list")
+                rospy.logwarn(f" [SetReturnHomeGoal]  FAILURE: No valid start_pos list or empty list: {start_pos_list}")
                 return py_trees.common.Status.FAILURE
         except Exception as e:
-            rospy.logwarn(f"[SetReturnHomeGoal] Error: {e}")
+            rospy.logwarn(f" [SetReturnHomeGoal]  ERROR: {e}")
             return py_trees.common.Status.FAILURE
 
 
@@ -137,28 +141,32 @@ if __name__ == "__main__":
     # Exploration behaviors
     scan = Explore("Scan")
     find_nbv_explore = FindNBV("FindNBV_Explore")
-    plan_explore = PlanPath("PlanPath_Explore", blackboard,goal_proximity=0.3)
+    plan_explore = PlanPath("PlanPath_Explore", blackboard,goal_proximity=0.3,p=0.55)
     follow_explore = FollowPath("FollowPath_Explore")
     aruco_explore = ArucoDetector("ArucoDetector_Explore")
     
     # Intervention behaviors (separate instances)
     # plan_intervention = PlanPath("PlanPath_Intervention", blackboard,goal_proximity=0.6)
-    plan_intervention = PlanPath("PlanPath_Intervention", blackboard,goal_proximity=0.7)
-    follow_intervention = FollowPath("FollowPath_Intervention")
+    plan_intervention_pick = PlanPath("PlanPath_Pick", blackboard,goal_proximity=0.7,p=0.7)
+    plan_intervention_drop = PlanPath("PlanPath_Drop", blackboard,goal_proximity=0.7,p=0.7)
+    
+    follow_intervention_pick = FollowPath("FollowPath_Pick")
+    follow_intervention_drop = FollowPath("FollowPath_Drop")
     aruco_intervention = ArucoDetector("ArucoDetector_Intervention")
     set_aruco_goal = SetArucoAsGoal("SetArucoAsGoal")
     set_return_home_goal = SetReturnHomeGoal("SetReturnHomeGoal")
-    orient_init = Orient("Orient", tolerance=0.1, damping=0.07, goal_source="aruco_goal")
+    orient_init = Orient("Orient", tolerance=0.1, damping=0.07, goal_source="aruco_goal")  # -17° offset to position ArUco in workspace
+    orient_aruco = Orient("OrientAruco", tolerance=0.05, damping=0.1, goal_source="aruco_goal", angle_offset=0.4)  # Fine orientation before picking
     orient_home = Orient("OrientHome", tolerance=0.1, damping=0.07, goal_source="start_pos", start_pos_index=0)
     # orient_aruco = Orient("Orient", tolerance=0.01, damping=0.07, goal_source="aruco_goal")
     # Example: Orient to initial start position: Orient("OrientHome", goal_source="start_pos", start_pos_index=0)
     # Example: Orient to latest start position: Orient("OrientLatest", goal_source="start_pos", start_pos_index=-1)
     # MoveBase behaviors
     # moveBase = MoveBase(name="MoveToArucoObject",damping=0.01,tolerance=0.28,weights=[10000,10,10000,10000,10000,10000],use_baseOr=False)
-    moveBase = MoveBase(name="MoveToArucoObject",damping=0.1,tolerance=0.32,weights=[100,10,10000,10000,10000,10000],use_baseOr=True)
+    moveBase = MoveBase(name="MoveToArucoObject",damping=0.1,tolerance=0.03,weights=[10,10,10000,10000,10000,10000],use_baseOr=True)
     
     
-    moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.14, z_lift=-0.20, goal_key="aruco_goal")
+    moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.15, z_lift=-0.20, goal_key="aruco_goal")
     # dropArm = MoveArm("DropObject", suction_on=False, z_offset=-0.14, z_lift=0.20, goal_key="start_pos", start_pos_index=-1)
     dropArm = DropArm("DropObject", suction_on=False, drop_joints=[1.57, -0.75, -0.5, 1.57], home_joints=[1.57, -0.5, -0.5, 1.57])
     # moveToBack1 = MoveToBack("RetreatWithObject", pos=-0.3272562135696976)
@@ -209,16 +217,17 @@ if __name__ == "__main__":
         retry_home_intervention,
         # aruco_intervention,       # Fresh ArUco detection for intervention
         set_aruco_goal,          # Convert aruco_goal to goals format for planning
-        # plan_intervention,       # Plan path to ArUco area using converted goals
-        # follow_intervention,     # Follow path to ArUco area
-        orient_init,                  # Orient to face ArUco precisely
+        plan_intervention_pick,       # Plan path to ArUco area using converted goals
+        follow_intervention_pick,     # Follow path to ArUco area
+        orient_init,                  # Orient to face ArUco with workspace offset  
+        aruco_intervention,      # Fresh ArUco detection for precise picking
         retry_moveBase,          # Fine positioning to ArUco with retry
-        # orient_aruco,
+        orient_aruco,            # Fine orientation to face ArUco directly  
         retry_moveArm,           # Pick up object with retry
         retry_moveBack1,         # Move back with object
         set_return_home_goal,    # Set start_pos[0] as goal for return home
-        plan_intervention,       # Plan path back to start position
-        follow_intervention,     # Follow path back to start position  
+        plan_intervention_drop,       # Plan path back to start position
+        follow_intervention_drop,     # Follow path back to start position  
         orient_home,            # Orient to home
         retry_home_intervention_2, # Retry home intervention
         retry_dropArm           # Drop object at start position

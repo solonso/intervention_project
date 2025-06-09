@@ -82,7 +82,7 @@
 		<material name="Plastic"/>
 		<mass value="0.1"/>
 		<look name="aruco_box"/>
-		<world_transform rpy="0.0 0.0 0.0" xyz="3.5 1.0 0.0"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="-0.5 3.5 0.0"/>
 	</dynamic>
 
 	<static name="Wall1" type="box">
@@ -157,7 +157,7 @@
 		<world_transform rpy="0.0 0.0 0.0" xyz="2.4 3.15 0.0"/>
 	</static>
 
-	<static name="Bay" type="model">
+	<!-- <static name="Bay" type="model">
 		<physical>
 			<mesh filename="$(find turtlebot_simulation)/resources/meshes/bay.obj" scale="1.0"/>
 			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
@@ -168,8 +168,8 @@
 		</visual>
 		<material name="Neutral"/>
 		<look name="bay"/>
-		<world_transform rpy="0.0 0.0 0.0" xyz="-0.5 3.5 -0.15"/>
-	</static>
+		<world_transform rpy="0.0 0.0 -1.57" xyz="3 1 -0.15"/>
+	</static> -->
 
 	<static name="Bottle2" type="model">
 		<physical>

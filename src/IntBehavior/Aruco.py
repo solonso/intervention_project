@@ -18,6 +18,11 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
         self.camera_matrix = None
         self.dist_coeffs = None
         self.marker_length = marker_length
+        
+        # ArUco box dimensions from aruco_box.obj mesh file
+        self.box_width = 0.07   # 7cm (X: -0.035 to +0.035)
+        self.box_depth = 0.07   # 7cm (Y: -0.035 to +0.035)  
+        self.box_height = 0.15  # 15cm (Z: -0.15 to 0.0)
 
         # Subscribers
         self.image_sub = rospy.Subscriber('/turtlebot/kobuki/realsense/color/image_color', Image, self.image_callback)
@@ -100,8 +105,9 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
                         T_wm = T_wc @ T_cm
                         pos = T_wm[:3, 3]
                         quat = tft.quaternion_from_matrix(T_wm)
-                        aruco = pos.copy()
-                        pos[2] = -0.282578729362354
+                        aruco = pos.copy() 
+                        # pos[1] += 0.05
+                        pos[2] = -0.298
                         # Adjust Z from blackboard if available
                         # if hasattr(self.blackboard, "start_pos") and len(self.blackboard.start_pos) == 3:
                         #     pos[2] = self.blackboard.start_pos[2]
@@ -109,7 +115,9 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
                         # else:
                         #     rospy.logwarn(f"[ArucoDetector] No start_pos found. Using default Z: {pos[2]}")
 
-                        rospy.loginfo(f"ID {ids[i][0]}: World Position = x:{pos[0]:.3f}, y:{pos[1]:.3f}, z:{pos[2]:.3f}")
+                        rospy.loginfo(f"ID {ids[i][0]}: ArUco detected at = x:{aruco[0]:.3f}, y:{aruco[1]:.3f}, z:{aruco[2]:.3f} (top of box)")
+                        rospy.loginfo(f"ID {ids[i][0]}: Pick goal position = x:{pos[0]:.3f}, y:{pos[1]:.3f}, z:{pos[2]:.3f}")
+                        rospy.loginfo(f"ID {ids[i][0]}: Box center at Z = {aruco[2] - self.box_height/2:.3f}, Box bottom at Z = {aruco[2] - self.box_height:.3f}")
                         pick_goal =  pos.copy() 
                         # pick_goal[0] += +0.02
                         # pick_goal[2] += -0.03
@@ -120,29 +128,57 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
                         # self.blackboard.set("base_goal", base_goal.tolist())
                        
 
-                        # === RED CUBE Marker (actual ArUco marker) ===
+                        # === RED BOX Marker (ArUco box with correct dimensions) ===
                         marker = Marker()
                         marker.header.frame_id = "odom"
                         marker.header.stamp = rospy.Time.now()
-                        marker.ns = "aruco"
+                        marker.ns = "aruco_box"
                         marker.id = int(ids[i][0])
                         marker.type = Marker.CUBE
                         marker.action = Marker.ADD
+                        # Position box correctly - ArUco is on top surface, box extends downward from ArUco position
                         marker.pose.position.x = aruco[0]
                         marker.pose.position.y = aruco[1]
-                        marker.pose.position.z = aruco[2]
-                        marker.pose.orientation.x = quat[0]
-                        marker.pose.orientation.y = quat[1]
-                        marker.pose.orientation.z = quat[2]
-                        marker.pose.orientation.w = quat[3]
-                        marker.scale.x = self.marker_length
-                        marker.scale.y = self.marker_length
-                        marker.scale.z = 0.01
+                        marker.pose.position.z = aruco[2] - self.box_height/2  # Box center is half-height below ArUco top surface
+                        # Keep box upright (no rotation from detected ArUco orientation)
+                        marker.pose.orientation.x = 0.0
+                        marker.pose.orientation.y = 0.0
+                        marker.pose.orientation.z = 0.0
+                        marker.pose.orientation.w = 1.0
+                        # Use actual box dimensions from mesh file
+                        marker.scale.x = self.box_width   # 7cm
+                        marker.scale.y = self.box_depth   # 7cm  
+                        marker.scale.z = self.box_height  # 15cm
                         marker.color.r = 1.0
                         marker.color.g = 0.0
                         marker.color.b = 0.0
-                        marker.color.a = 1.0
+                        marker.color.a = 0.7  # Semi-transparent
                         self.marker_pub.publish(marker)
+
+                        # === BLUE SQUARE Marker (actual ArUco marker on top of box) ===
+                        aruco_marker = Marker()
+                        aruco_marker.header.frame_id = "odom"
+                        aruco_marker.header.stamp = rospy.Time.now()
+                        aruco_marker.ns = "aruco_marker"
+                        aruco_marker.id = 2000 + int(ids[i][0])
+                        aruco_marker.type = Marker.CUBE
+                        aruco_marker.action = Marker.ADD
+                        aruco_marker.pose.position.x = aruco[0]
+                        aruco_marker.pose.position.y = aruco[1]
+                        aruco_marker.pose.position.z = aruco[2]  # Exactly at detected ArUco position (top of box)
+                        # Use detected ArUco orientation for the marker itself
+                        aruco_marker.pose.orientation.x = quat[0]
+                        aruco_marker.pose.orientation.y = quat[1]
+                        aruco_marker.pose.orientation.z = quat[2]
+                        aruco_marker.pose.orientation.w = quat[3]
+                        aruco_marker.scale.x = self.marker_length  # 5cm ArUco marker
+                        aruco_marker.scale.y = self.marker_length  # 5cm ArUco marker
+                        aruco_marker.scale.z = 0.002  # Very thin
+                        aruco_marker.color.r = 0.0
+                        aruco_marker.color.g = 0.0
+                        aruco_marker.color.b = 1.0
+                        aruco_marker.color.a = 1.0
+                        self.marker_pub.publish(aruco_marker)
 
                         # # === GREEN SPHERE Marker (goal with Z offset) ===
                         

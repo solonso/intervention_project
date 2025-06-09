@@ -15,6 +15,9 @@
     <node pkg="intervention_project" type="intervention_cloud_filter_node" name="intervention_cloud_filter_node" output="screen">
         <rosparam file="$(find intervention_project)/config/pc_config.yaml" command="load" />
     </node>
+
+    <!-- <node pkg="intervention_project" type="pc_activation_bridge_node.py" name="pc_activation_bridge_node" output="screen" /> -->
+
     <node pkg="octomap_server" type="octomap_server_node" name="octomap">
         <remap from="/cloud_in" to="/filtered_cloud"/>    
         <param name="frame_id" value="odom"/>
