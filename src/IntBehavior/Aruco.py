@@ -25,7 +25,7 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
         self.box_height = 0.15  # 15cm (Z: -0.15 to 0.0)
 
         # Subscribers
-        self.image_sub = rospy.Subscriber('/turtlebot/kobuki/realsense/color/image_color', Image, self.image_callback)
+        self.image_sub = rospy.Subscriber('/turtlebot/kobuki/realsense/color/image_raw', Image, self.image_callback)
         self.info_sub = rospy.Subscriber('/turtlebot/kobuki/realsense/color/camera_info', CameraInfo, self.camera_info_callback)
 
         # Publisher

@@ -1,9 +1,9 @@
 import rospy
 import numpy as np
 import py_trees
-from tp_manipulator import TaskPriority
-from mobilemanipulator import MobileManipulator
-from subtasks import *
+from src.tp_manipulator import TaskPriority
+from src.mobilemanipulator import MobileManipulator
+from src.subtasks import *
 
 class MoveToBack(py_trees.behaviour.Behaviour):
     def __init__(self, name="MoveToBack", back_joints=None):

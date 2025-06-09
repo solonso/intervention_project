@@ -4,12 +4,12 @@ import numpy as np
 from std_msgs.msg import Float64MultiArray
 from geometry_msgs.msg import PoseStamped
 from visualization_msgs.msg import Marker 
-from manipulator import Manipulator         
-from common import *
-from subtasks import *
+from src.manipulator import Manipulator         
+from src.common import *
+from src.subtasks import *
 from sensor_msgs.msg import JointState
 from scipy.spatial.transform import Rotation as R 
-from mobilemanipulator import MobileManipulator
+from src.mobilemanipulator import MobileManipulator
 from nav_msgs.msg import Odometry
 from tf.transformations import *
 import rospy

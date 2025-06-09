@@ -1,5 +1,5 @@
 import numpy as np
-from common import *
+from src.common import *
 
 '''
     Base class representing an abstract Task.

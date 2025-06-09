@@ -12,21 +12,21 @@ import numpy as np
 import rospy
 import rospkg
 import py_trees
-import time
+# import time
 import py_trees.blackboard as bb
 
-from IntBehavior.MoveToHome import MoveToHome
-from IntBehavior.MoveArm import MoveArm
-from IntBehavior.MoveBase import MoveBase
-from IntBehavior.Aruco import ArucoDetector 
-from IntBehavior.MoveToBack import MoveToBack
-from IntBehavior.Orient import Orient
-from IntBehavior.DropArm import DropArm
+from src.IntBehavior.MoveToHome import MoveToHome
+from src.IntBehavior.MoveArm import MoveArm
+from src.IntBehavior.MoveBase import MoveBase
+from src.IntBehavior.Aruco import ArucoDetector 
+from src.IntBehavior.MoveToBack import MoveToBack
+from src.IntBehavior.Orient import Orient
+from src.IntBehavior.DropArm import DropArm
 
-from PathBehavior.path_Explore import Explore 
-from PathBehavior.path_FindNBV import FindNBV 
-from PathBehavior.path_FollowPath import FollowPath
-from PathBehavior.path_PlanPath import PlanPath 
+from src.PathBehavior.path_Explore import Explore 
+from src.PathBehavior.path_FindNBV import FindNBV 
+from src.PathBehavior.path_FollowPath import FollowPath
+from src.PathBehavior.path_PlanPath import PlanPath 
 
 
 class RetryUntilSuccess(py_trees.decorators.Decorator):
@@ -172,13 +172,14 @@ if __name__ == "__main__":
     # moveToBack1 = MoveToBack("RetreatWithObject", pos=-0.3272562135696976)
     moveToBack1 = MoveToBack("RetreatWithObject", back_joints=[-1.57, -0.5, -0.5, -1.57])
 
-    # Create retry decorators like in pick_place_tree.py
+    # Create retry decorators like in pick_place_tree.py/turtlebot/kobuki/odom
+
     retry_moveBase = RetryUntilSuccess(child=moveBase)
     retry_moveArm = RetryUntilSuccess(child=moveArm)
     retry_dropArm = RetryUntilSuccess(child=dropArm)
 
     ###################### EXPLORE SEQUENCE ######################
-    home_explore = MoveToHome("MoveHomeExplore", home_joints=[1.57, 0.0, -1.57, 1.57])
+    home_explore = MoveToHome("MoveHomeExplore", home_joints=[1.4, 0.0, -0.5, 1.57])
     retry_home_explore = RetryUntilSuccess(home_explore, name="RetryHomeExplore")
 
     # Exploration: Scan in parallel with ArUco detection
@@ -276,7 +277,7 @@ if __name__ == "__main__":
 
     # Save tree diagram
     rospack = rospkg.RosPack()
-    filepath = rospack.get_path("integration_project")
+    filepath = rospack.get_path("intervention_project")
     py_trees.display.render_dot_tree(root=root, target_directory=filepath)
 
     ###################### TICK LOOP ######################

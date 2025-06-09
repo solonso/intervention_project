@@ -2,7 +2,7 @@ import math
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 from geometry_msgs.msg import PoseStamped
-from common import *
+from src.common import *
 # from ..task_1.geometric.swift_kinematics import *
 
 class Manipulator:

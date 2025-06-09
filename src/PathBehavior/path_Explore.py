@@ -13,7 +13,7 @@ class Explore(py_trees.behaviour.Behaviour):
         super(Explore, self).__init__(name)
         self.cmd_pub = None
         self.rate = None
-        # self.bridge_pub =  rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
+        self.bridge_pub =  rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
         self.stitch_time = rospy.get_param("~stitch_time", 2)     # How often to stitch while scanning
         self.exploration_cloud_pub = rospy.Publisher('/exploration_cloud_in', PointCloud2, queue_size=1)
         rospy.Timer(rospy.Duration(self.stitch_time), self.stitch_cb)
@@ -87,7 +87,7 @@ class Explore(py_trees.behaviour.Behaviour):
             self.scanning = True
 
         cmd = Twist()
-        cmd.angular.z = 0.3  # Rotate counter-clockwise
+        cmd.angular.z = 0.5  # Rotate counter-clockwise
         self.cmd_pub.publish(cmd)
 
         current_yaw = self.current_pose[2]
@@ -103,11 +103,11 @@ class Explore(py_trees.behaviour.Behaviour):
             return py_trees.common.Status.SUCCESS
 
         # Timeout safety
-        if (rospy.Time.now() - self.start_time).to_sec() > 30:
-            rospy.logerr(f"{self.name}: Timeout during rotation.")
-            self.cmd_pub.publish(Twist())
-            self.scanning = False
-            return py_trees.common.Status.FAILURE
+        # if (rospy.Time.now() - self.start_time).to_sec() > 30:
+        #     rospy.logerr(f"{self.name}: Timeout during rotation.")
+        #     self.cmd_pub.publish(Twist())
+        #     self.scanning = False
+        #     return py_trees.common.Status.FAILURE
 
         return py_trees.common.Status.RUNNING
 

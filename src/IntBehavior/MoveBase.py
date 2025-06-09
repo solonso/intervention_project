@@ -1,8 +1,8 @@
 import numpy as np
 import py_trees
-from tp_manipulator import TaskPriority
-from mobilemanipulator import MobileManipulator
-from subtasks import *
+from src.tp_manipulator import TaskPriority
+from src.mobilemanipulator import MobileManipulator
+from src.subtasks import *
 import rospy
 
 class MoveBase(py_trees.behaviour.Behaviour):

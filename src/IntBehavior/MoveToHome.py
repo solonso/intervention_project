@@ -5,9 +5,9 @@ import py_trees
 import tf
 import tf.transformations as tft
 
-from tp_manipulator import TaskPriority
-from mobilemanipulator import MobileManipulator
-from subtasks import *
+from src.tp_manipulator import TaskPriority
+from src.mobilemanipulator import MobileManipulator
+from src.subtasks import *
 
 class MoveToHome(py_trees.behaviour.Behaviour):
     def __init__(self, name, home_joints=None):
@@ -17,7 +17,7 @@ class MoveToHome(py_trees.behaviour.Behaviour):
             self.home_joints = [1.57, -0.5, -0.5, 1.57]
 
         self.goals = [np.array([0, 0, 0])]
-        self.tolerance = 0.01
+        self.tolerance = 0.02
         self.current_idx = 0
 
         self.robot = MobileManipulator()
