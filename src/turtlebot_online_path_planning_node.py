@@ -163,6 +163,32 @@ class OnlinePlanner:
             return self.path
         else:
             rospy.logwarn("Planner: no path found.")
+            rospy.logwarn(f"Planner: Start: {current}, Goal: {self.goal}")
+            rospy.logwarn(f"Planner: Goal valid: {self.svc.is_valid(self.goal)}")
+            rospy.logwarn(f"Planner: Start valid: {self.svc.is_valid(current)}")
+            
+            # If start position is invalid, try to find a nearby valid start
+            if not self.svc.is_valid(current):
+                rospy.logwarn("Planner: Current position invalid - robot may be in collision!")
+                # Try setting unknown cells as valid to allow planning from current position
+                self.svc.is_unknown_valid = True
+                rospy.loginfo("Planner: Retrying with unknown cells as valid...")
+                
+                computed_path = compute_path(
+                    start_p=current,
+                    goal_p=self.goal,
+                    goal_proximity=self.goal_proximity,
+                    p=self.p,
+                    state_validity_checker=self.svc,
+                    dominion=self.dominion,
+                    max_iterations=800
+                )
+                
+                if computed_path:
+                    self.path = [p[:2] for p in computed_path]
+                    rospy.loginfo("Planner: path found with unknown cells as valid.")
+                    return self.path
+            
             return []
        
         

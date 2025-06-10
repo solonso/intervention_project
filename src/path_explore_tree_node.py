@@ -22,6 +22,7 @@ from IntBehavior.Aruco import ArucoDetector
 from IntBehavior.MoveToBack import MoveToBack
 from IntBehavior.Orient import Orient
 from IntBehavior.DropArm import DropArm
+from IntBehavior.MoveBack import MoveBack
 
 from PathBehavior.path_Explore import Explore 
 from PathBehavior.path_FindNBV import FindNBV 
@@ -81,7 +82,7 @@ class SetArucoAsGoal(py_trees.behaviour.Behaviour):
             if aruco_goal and len(aruco_goal) >= 3:
                 x, y, z = aruco_goal[0], aruco_goal[1], aruco_goal[2]
                 # Set goal with offset for path planning (approach from slightly back)
-                self.blackboard.goals = [[x, y - 0.2, 0]]  # 0.2m back from ArUco
+                self.blackboard.goals = [[x, y-0.2, 0]]  # 0.2m back from ArUco
                 rospy.loginfo(f"[SetArucoAsGoal] Set goals to: [{x}, {y-0.2}] for ArUco at [{x}, {y}, {z}]")
                 return py_trees.common.Status.SUCCESS
             else:
@@ -110,8 +111,9 @@ class SetReturnHomeGoal(py_trees.behaviour.Behaviour):
             if isinstance(start_pos_list, list) and len(start_pos_list) > 0:
                 x, y, z = start_pos_list[0]  # Use initial start position
                 # Set goal for path planning (z=0 for grid planning)
-                self.blackboard.goals = [[x, y, 0]]
+                self.blackboard.goals = [[x, y+0.3, 0]]
                 rospy.loginfo(f" [SetReturnHomeGoal]  SUCCESS: Set return home goal to: [{x}, {y}, 0]")
+                rospy.logwarn(f" [SetReturnHomeGoal]  DEBUG: Goal coordinates: x={x:.3f}, y={y:.3f}")
                 return py_trees.common.Status.SUCCESS
             else:
                 rospy.logwarn(f" [SetReturnHomeGoal]  FAILURE: No valid start_pos list or empty list: {start_pos_list}")
@@ -147,9 +149,9 @@ if __name__ == "__main__":
     
     # Intervention behaviors (separate instances)
     # plan_intervention = PlanPath("PlanPath_Intervention", blackboard,goal_proximity=0.6)
-    plan_intervention_pick = PlanPath("PlanPath_Pick", blackboard,goal_proximity=0.7,p=0.7)
+    plan_intervention_pick = PlanPath("PlanPath_Pick", blackboard,goal_proximity=0.7,p=0.8)
     plan_intervention_drop = PlanPath("PlanPath_Drop", blackboard,goal_proximity=0.7,p=0.7)
-    
+    move_back = MoveBack("MoveBack")
     follow_intervention_pick = FollowPath("FollowPath_Pick")
     follow_intervention_drop = FollowPath("FollowPath_Drop")
     aruco_intervention = ArucoDetector("ArucoDetector_Intervention")
@@ -224,6 +226,7 @@ if __name__ == "__main__":
         retry_moveBase,          # Fine positioning to ArUco with retry
         orient_aruco,            # Fine orientation to face ArUco directly  
         retry_moveArm,           # Pick up object with retry
+        move_back,                # Move back with object
         retry_moveBack1,         # Move back with object
         set_return_home_goal,    # Set start_pos[0] as goal for return home
         plan_intervention_drop,       # Plan path back to start position
