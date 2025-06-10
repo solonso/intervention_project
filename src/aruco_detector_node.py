@@ -25,7 +25,7 @@ class ArucoDetector:
         self.tf_listener = tf.TransformListener()
 
         # Subscribers
-        rospy.Subscriber('/turtlebot/kobuki/realsense/color/image_color', Image, self.image_callback)
+        rospy.Subscriber('/turtlebot/kobuki/realsense/color/image_raw', Image, self.image_callback)
         rospy.Subscriber('/turtlebot/kobuki/realsense/color/camera_info', CameraInfo, self.camera_info_callback)
 
         # Publisher
@@ -73,7 +73,7 @@ class ArucoDetector:
                         self.camera_matrix, self.dist_coeffs)
 
                     (trans, rot) = self.tf_listener.lookupTransform(
-                        "world_ned", "camera_color_frame", rospy.Time(0))
+                        "odom", "realsense_color_frame", rospy.Time(0))
                     
                     T_wc = tft.compose_matrix(translate=trans, angles=tft.euler_from_quaternion(rot))
 

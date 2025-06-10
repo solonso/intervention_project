@@ -13,7 +13,7 @@ class Explore(py_trees.behaviour.Behaviour):
         super(Explore, self).__init__(name)
         self.cmd_pub = None
         self.rate = None
-        self.bridge_pub =  rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
+        # self.bridge_pub =  rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
         self.stitch_time = rospy.get_param("~stitch_time", 2)     # How often to stitch while scanning
         self.exploration_cloud_pub = rospy.Publisher('/exploration_cloud_in', PointCloud2, queue_size=1)
         rospy.Timer(rospy.Duration(self.stitch_time), self.stitch_cb)
@@ -65,6 +65,9 @@ class Explore(py_trees.behaviour.Behaviour):
         Called each time the behavior is entered.
         """
         rospy.loginfo(f"{self.name}: Initialising rotation behavior.")
+        # Reset rotation state for fresh start
+        self.rotation_started = False
+        self.scanning = False
 
     def shortest_angular_distance(self, from_angle, to_angle):
         return np.arctan2(np.sin(to_angle - from_angle), np.cos(to_angle - from_angle))
@@ -72,43 +75,54 @@ class Explore(py_trees.behaviour.Behaviour):
         
     def update(self):
         """
-        Rotate 360° and stop when the yaw returns near the starting orientation.
+        Rotate 360° using odometry-based tracking with proper angle wrapping handling.
         """
         if self.current_pose is None:
             rospy.logwarn(f"{self.name}: No pose information available yet.")
             return py_trees.common.Status.RUNNING
 
-        if not self.scanning:
-            rospy.loginfo(f"{self.name}: Starting 360° rotation.")
+        # Initialize rotation on first call
+        if not hasattr(self, 'rotation_started') or not self.rotation_started:
             self.start_yaw = self.current_pose[2]
             self.total_rotation = 0.0
             self.previous_yaw = self.start_yaw
-            self.start_time = rospy.Time.now()
             self.scanning = True
+            self.rotation_started = True
+            self.start_time = rospy.Time.now()
+            rospy.loginfo(f"{self.name}: Starting 360° rotation from yaw: {np.degrees(self.start_yaw):.1f}°")
 
+        # Continue rotation
         cmd = Twist()
-        cmd.angular.z = 0.5  # Rotate counter-clockwise
+        cmd.angular.z = -0.5  # Rotate counter-clockwise
         self.cmd_pub.publish(cmd)
 
+        # Calculate angular change using shortest path
         current_yaw = self.current_pose[2]
         delta_yaw = self.shortest_angular_distance(self.previous_yaw, current_yaw)
-        self.total_rotation += delta_yaw
+        self.total_rotation += abs(delta_yaw)  # Accumulate absolute rotation
         self.previous_yaw = current_yaw
 
-        # Check if completed full rotation
-        if abs(self.total_rotation) >= 2 * np.pi - 0.1:  # 360 deg - tolerance
-            rospy.loginfo(f"{self.name}: Rotation complete. Total yaw change: {np.degrees(self.total_rotation):.2f}°")
-            self.cmd_pub.publish(Twist())  # Stop rotation
+        # Check if completed full rotation (360° = 2π radians)
+        if self.total_rotation >= 2 * np.pi - 0.1:  # Small tolerance for precision
+            # Stop rotation
+            cmd.angular.z = 0
+            self.cmd_pub.publish(cmd)
             self.scanning = False
+            self.rotation_started = False
+            rospy.loginfo(f"{self.name}: Rotation completed! Total rotation: {np.degrees(self.total_rotation):.1f}°")
             return py_trees.common.Status.SUCCESS
 
-        # Timeout safety
+        # Timeout safety (30 seconds max)
         # if (rospy.Time.now() - self.start_time).to_sec() > 30:
-        #     rospy.logerr(f"{self.name}: Timeout during rotation.")
-        #     self.cmd_pub.publish(Twist())
+        #     rospy.logerr(f"{self.name}: Rotation timeout after 30 seconds.")
+        #     cmd.angular.z = 0
+        #     self.cmd_pub.publish(cmd)
         #     self.scanning = False
+        #     self.rotation_started = False
         #     return py_trees.common.Status.FAILURE
 
+        # Still rotating - log progress
+        rospy.loginfo_throttle(2, f"{self.name}: Rotating... {np.degrees(self.total_rotation):.1f}° / 360°")
         return py_trees.common.Status.RUNNING
 
 

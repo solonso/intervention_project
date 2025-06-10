@@ -205,7 +205,7 @@ if __name__ == "__main__":
     ])
 
     ###################### INTERVENTION SEQUENCE ######################
-    home_intervention = MoveToHome("MoveHomeIntervention", home_joints=[1.57, -0.5, -0.5, 1.57])
+    home_intervention = MoveToHome("MoveHomeIntervention", home_joints=[1.4, 0.0, -0.5, 1.57])#[1.57, -0.5, -0.5, 1.57]
     retry_home_intervention = RetryUntilSuccess(home_intervention, name="RetryHomeIntervention")
     retry_home_intervention_2 = RetryUntilSuccess(home_intervention, name="RetryHomeIntervention_2")
 

@@ -31,7 +31,7 @@ class MoveToHome(py_trees.behaviour.Behaviour):
         # Define tasks for moving joints to home
         self.tasks = [
             JointPosition("Joint 1 Position", np.array([self.home_joints[0]]), self.robot, joint=0),
-            # JointPosition("Joint 2 Position", np.array([self.home_joints[1]]), self.robot, joint=1),
+            JointPosition("Joint 2 Position", np.array([self.home_joints[1]]), self.robot, joint=1),
             JointPosition("Joint 3 Position", np.array([self.home_joints[2]]), self.robot, joint=2),
         ]
 

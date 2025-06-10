@@ -2,7 +2,7 @@
 import rospy
 import numpy as np
 from std_msgs.msg import Float64MultiArray
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Twist
 from visualization_msgs.msg import Marker 
 from src.manipulator import Manipulator         
 from src.common import *
@@ -62,7 +62,7 @@ class TaskPriority:
         rospy.Subscriber(self.joint_state_topic, JointState, self.joint_state_callback)
         rospy.Subscriber("/turtlebot/kobuki/odom", Odometry, self.odom_cbk)
         self.vel_pub = rospy.Publisher(self.velocity_command_topic, Float64MultiArray, queue_size=10)
-        self.wheel_pub = rospy.Publisher("/turtlebot/kobuki/commands/wheel_velocities", Float64MultiArray, queue_size=10)
+        self.cmd_vel_pub = rospy.Publisher("/turtlebot/kobuki/commands/velocity", Twist, queue_size=10)
 
         #for rosbag
         self.error_pub = rospy.Publisher("tp/task_errors", Float64MultiArray, queue_size=10)
@@ -235,7 +235,7 @@ class TaskPriority:
                 dq += J_DLS @ (err - J @ dq)
                 P -= J_pinv @ J_bar
 
-        dq *= 0.2 
+        dq *= 0.4
 
         ######
         if self.tasks_log is None:
@@ -300,12 +300,12 @@ class TaskPriority:
 
         w = dq[0, 0]
         v = dq[1, 0]
-        v_r = (2 * v + w * self.wheel_base) / (2 * self.wheel_radius)
-        v_l = (2 * v - w * self.wheel_base) / (2 * self.wheel_radius)
 
-        wheel_msg = Float64MultiArray()
-        wheel_msg.data = [v_r, v_l]
-        self.wheel_pub.publish(wheel_msg)
+        # Create and publish Twist message instead of wheel velocities
+        cmd_vel = Twist()
+        cmd_vel.linear.x = v
+        cmd_vel.angular.z = w
+        self.cmd_vel_pub.publish(cmd_vel)
     
     def control_loop(self, event):
         self.run_control_loop()
@@ -342,7 +342,7 @@ class TaskPriority:
         # for ee position
         ee_pose = PoseStamped()
         ee_pose.header.stamp = rospy.Time.now()
-        ee_pose.header.frame_id = 'world_ned'
+        ee_pose.header.frame_id = 'odom'
 
         ee_pose.pose.position.x = T[0, 3]
         ee_pose.pose.position.y = T[1, 3]
@@ -363,7 +363,7 @@ class TaskPriority:
         for idx, T in enumerate(transforms):
             ns = f"link_{idx}"
             sphere = self.create_sphere_marker(
-                frame_id='world_ned',
+                frame_id='odom',
                 ns=ns,
                 marker_id=idx,
                 transform=T,
@@ -439,7 +439,7 @@ class TaskPriority:
         #for EE Position
         ee_pose = PoseStamped()
         ee_pose.header.stamp = rospy.Time.now()
-        ee_pose.header.frame_id = 'world_ned'
+        ee_pose.header.frame_id = 'odom'
 
         ee_pose.pose.position.x = T[0, 3]
         ee_pose.pose.position.y = T[1, 3]
@@ -460,7 +460,7 @@ class TaskPriority:
         for idx, T in enumerate(transforms):
             ns = f"link_{idx}"
             sphere = self.create_sphere_marker(
-                frame_id='world_ned',
+                frame_id='odom',
                 ns=ns,
                 marker_id=idx,
                 transform=T,

@@ -83,7 +83,7 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
 
                         # Transform from camera to odom/world
                         (trans, rot) = self.tf_listener.lookupTransform(
-                            "odom", "camera_color_frame", rospy.Time(0))
+                            "odom", "realsense_color_frame", rospy.Time(0))
 
                         T_wc = tft.compose_matrix(translate=trans, angles=tft.euler_from_quaternion(rot))
 

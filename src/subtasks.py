@@ -10,11 +10,11 @@ RED = '\033[91m'
 GREEN = '\033[92m'
 RESET = '\033[0m'
 
-log_path = Path("/home/chibuzo/catkin_ws/src/intervention_project/joint_print_log.csv")
-if not log_path.exists():
-    with open(log_path, mode='w', newline='') as f:
-        writer = csv.writer(f)
-        writer.writerow(["joint", "event", "position", "threshold", "activation"])
+# log_path = Path("/home/chibuzo/catkin_ws/src/intervention_project/joint_print_log.csv")
+# if not log_path.exists():
+#     with open(log_path, mode='w', newline='') as f:
+#         writer = csv.writer(f)
+#         writer.writerow(["joint", "event", "position", "threshold", "activation"])
 
 
 '''
@@ -172,7 +172,7 @@ class JointLimits(Task):
         if self.a == 1 and pos >= lower_thresh:
             msg = f"[Joint {self.joint}] DEACTIVATE LOWER at {pos:.4f}, threshold = {lower_thresh:.4f}"
             rospy.loginfo(f"{YELLOW}{msg}{RESET}")
-            self.log_event("DEACTIVATE_LOWER", pos, lower_thresh, self.a)
+            # self.log_event("DEACTIVATE_LOWER", pos, lower_thresh, self.a)
             self.a = 0
             self.active = False
             self.err[0, 0] = 0.0
@@ -180,7 +180,7 @@ class JointLimits(Task):
         elif self.a == -1 and pos <= upper_thresh:
             msg = f"[Joint {self.joint}] DEACTIVATE UPPER at {pos:.4f}, threshold = {upper_thresh:.4f}"
             rospy.loginfo(f"{YELLOW}{msg}{RESET}")
-            self.log_event("DEACTIVATE_UPPER", pos, upper_thresh, self.a)
+            # self.log_event("DEACTIVATE_UPPER", pos, upper_thresh, self.a)
             self.a = 0
             self.active = False
             self.err[0, 0] = 0.0
@@ -189,7 +189,7 @@ class JointLimits(Task):
         elif self.a == 0 and pos <= lower_thresh:
             msg = f"[Joint {self.joint}] ACTIVATE LOWER at {pos:.4f}, threshold = {lower_thresh:.4f}"
             rospy.loginfo(f"{RED}{msg}{RESET}")
-            self.log_event("ACTIVATE_LOWER", pos, lower_thresh, self.a)
+            # self.log_event("ACTIVATE_LOWER", pos, lower_thresh, self.a)
             self.a = 1
             self.active = True
             self.err[0, 0] = 1.0
@@ -197,7 +197,7 @@ class JointLimits(Task):
         elif self.a == 0 and pos >= upper_thresh:
             msg = f"[Joint {self.joint}] ACTIVATE UPPER at {pos:.4f}, threshold = {upper_thresh:.4f}"
             rospy.loginfo(f"{RED}{msg}{RESET}")
-            self.log_event("ACTIVATE_UPPER", pos, upper_thresh, self.a)
+            # self.log_event("ACTIVATE_UPPER", pos, upper_thresh, self.a)
             self.a = -1
             self.active = True
             self.err[0, 0] = -1.0
@@ -205,4 +205,4 @@ class JointLimits(Task):
         # Always show state
         msg = f"[Joint {self.joint}] Position = {pos:.4f}, Activation = {self.a}"
         rospy.loginfo(f"{GREEN}{msg}{RESET}")
-        self.log_event("POSITION", pos, None, self.a)
+        # self.log_event("POSITION", pos, None, self.a)
