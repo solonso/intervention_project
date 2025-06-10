@@ -272,8 +272,11 @@ class MobileManipulator:
     
     def odom_callback(self, msg):
         """Update robot state from odometry"""
+        # Convert from robot's coordinate system to standard ROS convention
+        # Robot publishes: Y=-pose.y (left positive), yaw=-heading (clockwise positive)
+        # Convert to: Y=pose.y (forward positive), yaw=heading (counter-clockwise positive)
         self.state[0, 0] = msg.pose.pose.position.x
-        self.state[1, 0] = msg.pose.pose.position.y
+        self.state[1, 0] = -msg.pose.pose.position.y  # Flip Y to match planning system
         
         # Extract yaw from quaternion
         from tf.transformations import euler_from_quaternion
@@ -284,7 +287,7 @@ class MobileManipulator:
             msg.pose.pose.orientation.w
         ]
         _, _, yaw = euler_from_quaternion(quaternion)
-        self.state[2, 0] = yaw
+        self.state[2, 0] = -yaw  # Flip yaw to match planning system (counter-clockwise positive)
         
     def get_current_pose(self):
         """Get current robot pose from TF if available"""
@@ -297,9 +300,10 @@ class MobileManipulator:
             from tf.transformations import euler_from_quaternion
             _, _, yaw = euler_from_quaternion(rot)
             
+            # Apply same coordinate conversion as odom_callback
             self.state[0, 0] = trans[0]
-            self.state[1, 0] = trans[1] 
-            self.state[2, 0] = yaw
+            self.state[1, 0] = -trans[1]  # Flip Y to match planning system
+            self.state[2, 0] = -yaw       # Flip yaw to match planning system
             
             return True
         except Exception as e:

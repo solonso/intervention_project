@@ -221,7 +221,7 @@ if __name__ == "__main__":
         plan_intervention_pick,       # Plan path to ArUco area using converted goals
         follow_intervention_pick,     # Follow path to ArUco area
         orient_init,                  # Orient to face ArUco with workspace offset  
-        aruco_intervention,      # Fresh ArUco detection for precise picking
+        # aruco_intervention,      # Fresh ArUco detection for precise picking
         retry_moveBase,          # Fine positioning to ArUco with retry
         orient_aruco,            # Fine orientation to face ArUco directly  
         retry_moveArm,           # Pick up object with retry

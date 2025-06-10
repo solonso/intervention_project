@@ -38,8 +38,6 @@ FollowPath_Pick [label="FollowPath_Pick", shape=ellipse, style=filled, fillcolor
 Intervention -> FollowPath_Pick;
 Orient [label=Orient, shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
 Intervention -> Orient;
-ArucoDetector_Intervention [label="ArucoDetector_Intervention", shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];
-Intervention -> ArucoDetector_Intervention;
 RetryUntilSuccess [label=RetryUntilSuccess, shape=ellipse, style=filled, fillcolor=ghostwhite, fontsize=9, fontcolor=black];
 Intervention -> RetryUntilSuccess;
 MoveToArucoObject [label=MoveToArucoObject, shape=ellipse, style=filled, fillcolor=gray, fontsize=9, fontcolor=black];

@@ -66,6 +66,7 @@ class OnlinePlanner:
                                                               odom.pose.pose.orientation.z,
                                                               odom.pose.pose.orientation.w])
 
+        # Convert to standard ROS coordinate system (same as intervention system)
         # Store current position (x, y, yaw) as a np.array in self.current_pose var.
         self.current_pose = np.array([(odom.pose.pose.position.x), 
                                       (odom.pose.pose.position.y), 

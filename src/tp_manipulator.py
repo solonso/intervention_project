@@ -196,10 +196,13 @@ class TaskPriority:
         q = odom_msg.pose.pose.orientation
         _, _, yaw = euler_from_quaternion((q.x, q.y, q.z, q.w))
 
+        # Convert from robot's coordinate system to standard ROS convention
+        # Robot publishes: Y=-pose.y (left positive), yaw=-heading (clockwise positive)
+        # Convert to: Y=pose.y (forward positive), yaw=heading (counter-clockwise positive)
         self.state = np.array([
             [odom_msg.pose.pose.position.x],
-            [odom_msg.pose.pose.position.y],
-            [yaw]
+            [-odom_msg.pose.pose.position.y],  # Flip Y to match planning system
+            [-yaw]  # Flip yaw to match planning system (counter-clockwise positive)
         ])
 
     # def save_error_log(self):
