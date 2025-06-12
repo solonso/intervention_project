@@ -31,11 +31,19 @@
         <param name="ground_filter/plane_distance" value="0.2"/>
         <param name="pointcloud_min_z" value="-1"/>
         <param name="pointcloud_max_z" value="2"/>
-        <param name="latch" value="false"/>
+        <param name="latch" value="true"/>
         <param name="tf_buffer" value="2.0"/>
         <param name="occupancy_min" value="0.12"/> 
         <param name="occupancy_max" value="0.97"/>   
         <param name="occupancy_thres" value="0.9"/> 
-
+        <param name="publish_free_space" value="true"/>
+        <param name="map_frame_id" value="odom"/>
     </node> 
+
+    <!-- Static map publisher to ensure /projected_map is always available -->
+    <node pkg="map_server" type="map_server" name="static_map_publisher" 
+          args="$(find intervention_project)/maps/empty_map.yaml" output="screen">
+        <remap from="/map" to="/backup_projected_map"/>
+        <param name="frame_id" value="odom"/>
+    </node>
 </launch>

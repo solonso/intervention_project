@@ -216,22 +216,22 @@ if __name__ == "__main__":
     intervention_sequence = py_trees.composites.Sequence("Intervention", memory=True)
     intervention_sequence.add_children([
         retry_home_intervention,
-        # aruco_intervention,       # Fresh ArUco detection for intervention
+        aruco_intervention,       # Fresh ArUco detection for intervention
         set_aruco_goal,          # Convert aruco_goal to goals format for planning
         plan_intervention_pick,       # Plan path to ArUco area using converted goals
         follow_intervention_pick,     # Follow path to ArUco area
-        orient_init,                  # Orient to face ArUco with workspace offset  
-        # aruco_intervention,      # Fresh ArUco detection for precise picking
-        retry_moveBase,          # Fine positioning to ArUco with retry
-        orient_aruco,            # Fine orientation to face ArUco directly  
-        retry_moveArm,           # Pick up object with retry
-        retry_moveBack1,         # Move back with object
-        set_return_home_goal,    # Set start_pos[0] as goal for return home
-        plan_intervention_drop,       # Plan path back to start position
-        follow_intervention_drop,     # Follow path back to start position  
-        orient_home,            # Orient to home
-        retry_home_intervention_2, # Retry home intervention
-        retry_dropArm           # Drop object at start position
+        # orient_init,                  # Orient to face ArUco with workspace offset  
+        # # aruco_intervention,      # Fresh ArUco detection for precise picking
+        # retry_moveBase,          # Fine positioning to ArUco with retry
+        # orient_aruco,            # Fine orientation to face ArUco directly  
+        # retry_moveArm,           # Pick up object with retry
+        # retry_moveBack1,         # Move back with object
+        # set_return_home_goal,    # Set start_pos[0] as goal for return home
+        # plan_intervention_drop,       # Plan path back to start position
+        # follow_intervention_drop,     # Follow path back to start position  
+        # orient_home,            # Orient to home
+        # retry_home_intervention_2, # Retry home intervention
+        # retry_dropArm           # Drop object at start position
         
     ])
 
