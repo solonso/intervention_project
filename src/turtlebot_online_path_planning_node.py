@@ -66,6 +66,7 @@ class OnlinePlanner:
                                                               odom.pose.pose.orientation.z,
                                                               odom.pose.pose.orientation.w])
 
+        # Convert to standard ROS coordinate system (same as intervention system)
         # Store current position (x, y, yaw) as a np.array in self.current_pose var.
         self.current_pose = np.array([(odom.pose.pose.position.x), 
                                       (odom.pose.pose.position.y), 
@@ -73,14 +74,20 @@ class OnlinePlanner:
         # print("New pose received: ", self.current_pose )
 
     def get_gridmap(self, gridmap):
+        # Force map processing for intervention planning (bypass frequency check)
+        force_update = not self.svc.there_is_map
+        
         # Avoid updating the map too frequently (change '1' if necessary)
-        if (gridmap.header.stamp - self.last_map_time).to_sec() > 1:            
+        if force_update or (gridmap.header.stamp - self.last_map_time).to_sec() > 1:            
             self.last_map_time = gridmap.header.stamp
 
             # Update the State Validity Checker
             env = np.array(gridmap.data).reshape(gridmap.info.height, gridmap.info.width).T
             origin = [gridmap.info.origin.position.x, gridmap.info.origin.position.y]
             self.svc.set(env, gridmap.info.resolution, origin)
+            
+            if force_update:
+                rospy.loginfo("Map processing forced for intervention planning")
 
             # If the robot is following a path, check if it is still valid
             if self.path is not None and len(self.path) > 0:
