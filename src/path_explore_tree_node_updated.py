@@ -170,28 +170,28 @@ if __name__ == "__main__":
     # ORIENTATION BEHAVIORS - Direct control (no TaskPriority)
     orient_init = OrientDirect("OrientInit", 
                               tolerance=0.1, 
-                              angular_speed=0.5, 
+                              angular_speed=0.8, 
                               goal_source="aruco_goal")  # Initial orientation to ArUco
     
     orient_aruco = OrientDirect("OrientAruco", 
                                tolerance=0.05, 
-                               angular_speed=0.3, 
+                               angular_speed=0.8, 
                                goal_source="aruco_goal", 
                                angle_offset=0.4)  # Fine orientation before picking with workspace offset
     
     orient_home = OrientDirect("OrientHome", 
                               tolerance=0.1, 
-                              angular_speed=0.5, 
+                              angular_speed=0.8, 
                               goal_source="start_pos", 
                               start_pos_index=0)  # Orient to home position
     
     # BASE MOVEMENT - FSM with offset positioning (no TaskPriority for base)
     moveBase = MoveBaseFSM(name="MoveToArucoObject", 
-                          tolerance=0.05,           # Final positioning accuracy
-                          base_offset=0.4,          # Stop 0.4m before goal for arm reach
+                          tolerance=0.1,           # Final positioning accuracy
+                          base_offset=0.2,          # Stop 0.4m before goal for arm reach
                           coarse_tolerance=0.3,     # Switch to fine mode at 0.3m
-                          max_linear_speed=0.3,     # Conservative speed
-                          max_angular_speed=0.5)
+                          max_linear_speed=0.5,     # Conservative speed
+                          max_angular_speed=0.7)
     
     # ARM MOVEMENT - FSM with TaskPriority for complex manipulation
     # moveArm = MoveArmFSM("PickObject", 
@@ -200,7 +200,7 @@ if __name__ == "__main__":
     #                     z_lift=-0.20,            # Lift 20cm up  
     #                     goal_key="aruco_goal")   # Use ArUco position
 
-    moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.15, z_lift=-0.20, goal_key="aruco_goal")
+    moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.14, z_lift=-0.20, goal_key="aruco_goal")
     
     # LEGACY BEHAVIORS - Keep these for now (could be converted to FSM later)
     home_explore = MoveToHome("MoveHomeExplore", home_joints=[1.4, 0.0, -0.5, 1.57])
