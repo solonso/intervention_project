@@ -1,0 +1,10 @@
+<launch>
+
+    <include file="$(find hands_on_planning_project)/launch/octomap.launch"/>
+
+    <node name="imu_node" pkg="intervention_project" type="imu_node.py" output="screen" />
+
+    <!-- <node name="path_explore_tree_node_updated" pkg="intervention_project" type="path_explore_tree_node_updated.py" output="screen" /> -->
+
+    <node pkg="rviz" type="rviz" name="rviz" args="-d /home/chibuzo/catkin_ws/src/intervention_project/rviz/exploration.rviz"/>
+</launch>

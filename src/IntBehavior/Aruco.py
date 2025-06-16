@@ -106,7 +106,7 @@ class ArucoDetector(py_trees.behaviour.Behaviour):
                         pos = T_wm[:3, 3]
                         quat = tft.quaternion_from_matrix(T_wm)
                         aruco = pos.copy() 
-                        # pos[1] += 0.05
+                        pos[0] += 0.03
                         pos[2] = -0.298
                         # Adjust Z from blackboard if available
                         # if hasattr(self.blackboard, "start_pos") and len(self.blackboard.start_pos) == 3:
