@@ -8,8 +8,13 @@ from std_msgs.msg import Bool
 import numpy as np
 import tf
 
+# Import arm control modules
+from src.tp_manipulator import TaskPriority
+from src.mobilemanipulator import MobileManipulator
+from src.subtasks import *
+
 class Explore(py_trees.behaviour.Behaviour):
-    def __init__(self, name):
+    def __init__(self, name, keep_arm_home=True, home_joints=None):
         super(Explore, self).__init__(name)
         self.cmd_pub = None
         self.rate = None
@@ -22,13 +27,86 @@ class Explore(py_trees.behaviour.Behaviour):
         self.latest_cloud_msg = None
         self.scanning = False
 
-
         self.grid_map_sub = rospy.Subscriber("/projected_map", OccupancyGrid, self._cb_grid_map)
         self.projected_scan =  rospy.Publisher('/projected_scan', OccupancyGrid, queue_size=1)
         self.last_projected_scan = None
 
         self.odom_sub = rospy.Subscriber('/turtlebot/kobuki/odom', Odometry, self._cb_odom, queue_size=1)
         self.current_pose = None
+
+        # Arm home maintenance
+        self.keep_arm_home = keep_arm_home
+        self.home_joints = home_joints
+        if home_joints is None:
+            self.home_joints = [1.57, -0.5, -0.5, 1.57]  # Safe home position
+        
+        # Arm control components
+        self.robot = None
+        self.arm_tp = None
+        self.arm_initialized = False
+
+    def setup_arm_home_control(self):
+        """Setup TaskPriority controller for maintaining arm at home position"""
+        if self.robot is None:
+            self.robot = MobileManipulator()
+        
+        # Dummy goal for TaskPriority (not used for position control)
+        goals = [np.array([0, 0, 0])]
+        
+        # Create tasks for joint position control
+        tasks = [
+            JointPosition("Joint 1 Position", np.array([self.home_joints[0]]), self.robot, joint=0),
+            JointPosition("Joint 2 Position", np.array([self.home_joints[1]]), self.robot, joint=1),
+            JointPosition("Joint 3 Position", np.array([self.home_joints[2]]), self.robot, joint=2),
+            JointPosition("Joint 4 Position", np.array([self.home_joints[3]]), self.robot, joint=3),
+        ]
+
+        self.arm_tp = TaskPriority(
+            robot=self.robot,
+            goals=goals,
+            tasks=tasks,
+            tolerance=0.02,
+            use_timer=False,  # We'll control manually
+            weight=[1e8, 1e8, 1e8, 1e8, 1.0, 1.0],  # High priority on joint positions
+            caller="Explore_ArmHome",
+            damping=0.05
+        )
+        
+        rospy.loginfo(f"[{self.name}] Arm home controller initialized with joints: {self.home_joints}")
+
+    def maintain_arm_home(self):
+        """Maintain arm at home position - call this during scanning"""
+        if not self.keep_arm_home:
+            return True
+            
+        if self.arm_tp is None:
+            self.setup_arm_home_control()
+            if self.arm_tp is None:
+                rospy.logwarn(f"[{self.name}] Failed to initialize arm home controller")
+                return False
+
+        try:
+            # Run control step
+            dq, err_norm = self.arm_tp.run_control_step()
+            self.arm_tp.send_velocity(dq)
+            
+            # Log status periodically
+            rospy.loginfo_throttle(10.0, f"[{self.name}] Arm home maintenance - Error: {err_norm:.6f}")
+            
+            return True
+        except Exception as e:
+            rospy.logwarn(f"[{self.name}] Arm home maintenance error: {e}")
+            return False
+
+    def stop_arm_motion(self):
+        """Stop all arm motion"""
+        if self.arm_tp is not None:
+            try:
+                zero_dq = np.zeros((self.robot.getDOF(), 1))
+                self.arm_tp.send_velocity(zero_dq)
+                rospy.loginfo(f"[{self.name}] Stopped arm motion")
+            except Exception as e:
+                rospy.logwarn(f"[{self.name}] Error stopping arm motion: {e}")
 
     def setup(self):
         """
@@ -68,6 +146,11 @@ class Explore(py_trees.behaviour.Behaviour):
         # Reset rotation state for fresh start
         self.rotation_started = False
         self.scanning = False
+        
+        # Initialize arm home control if needed
+        if self.keep_arm_home and not self.arm_initialized:
+            self.setup_arm_home_control()
+            self.arm_initialized = True
 
     def shortest_angular_distance(self, from_angle, to_angle):
         return np.arctan2(np.sin(to_angle - from_angle), np.cos(to_angle - from_angle))
@@ -76,6 +159,7 @@ class Explore(py_trees.behaviour.Behaviour):
     def update(self):
         """
         Rotate 360° using odometry-based tracking with proper angle wrapping handling.
+        Also maintains arm at home position during scanning.
         """
         if self.current_pose is None:
             rospy.logwarn(f"{self.name}: No pose information available yet.")
@@ -91,9 +175,15 @@ class Explore(py_trees.behaviour.Behaviour):
             self.start_time = rospy.Time.now()
             rospy.loginfo(f"{self.name}: Starting 360° rotation from yaw: {np.degrees(self.start_yaw):.1f}°")
 
+        # Maintain arm at home position during scanning
+        if self.keep_arm_home:
+            arm_ok = self.maintain_arm_home()
+            if not arm_ok:
+                rospy.logwarn(f"{self.name}: Arm home maintenance failed, but continuing scan")
+
         # Continue rotation
         cmd = Twist()
-        cmd.angular.z = -0.7  # Rotate counter-clockwise
+        cmd.angular.z = -0.6  # Rotate counter-clockwise
         self.cmd_pub.publish(cmd)
 
         # Calculate angular change using shortest path
@@ -109,23 +199,17 @@ class Explore(py_trees.behaviour.Behaviour):
             self.cmd_pub.publish(cmd)
             self.scanning = False
             self.rotation_started = False
+            
+            # Stop arm motion
+            if self.keep_arm_home:
+                self.stop_arm_motion()
+            
             rospy.loginfo(f"{self.name}: Rotation completed! Total rotation: {np.degrees(self.total_rotation):.1f}°")
             return py_trees.common.Status.SUCCESS
-
-        # Timeout safety (30 seconds max)
-        # if (rospy.Time.now() - self.start_time).to_sec() > 30:
-        #     rospy.logerr(f"{self.name}: Rotation timeout after 30 seconds.")
-        #     cmd.angular.z = 0
-        #     self.cmd_pub.publish(cmd)
-        #     self.scanning = False
-        #     self.rotation_started = False
-        #     return py_trees.common.Status.FAILURE
 
         # Still rotating - log progress
         rospy.loginfo_throttle(2, f"{self.name}: Rotating... {np.degrees(self.total_rotation):.1f}° / 360°")
         return py_trees.common.Status.RUNNING
-
-
 
     def terminate(self, new_status):
         """
@@ -134,6 +218,11 @@ class Explore(py_trees.behaviour.Behaviour):
         cmd = Twist()
         cmd.angular.z = 0
         self.cmd_pub.publish(cmd)
+        
+        # Stop arm motion
+        if self.keep_arm_home:
+            self.stop_arm_motion()
+            
         rospy.loginfo(f"{self.name}: Terminating behavior.")
 
 

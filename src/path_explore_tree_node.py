@@ -215,8 +215,8 @@ if __name__ == "__main__":
     # INTERVENTION: Fresh detection + goal setting + planning + following + manipulation
     intervention_sequence = py_trees.composites.Sequence("Intervention", memory=True)
     intervention_sequence.add_children([
-        # retry_home_intervention,
-        # aruco_intervention,       # Fresh ArUco detection for intervention
+        retry_home_intervention,
+        aruco_intervention,       # Fresh ArUco detection for intervention
         set_aruco_goal,          # Convert aruco_goal to goals format for planning
         plan_intervention_pick,       # Plan path to ArUco area using converted goals
         follow_intervention_pick,     # Follow path to ArUco area

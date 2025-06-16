@@ -200,7 +200,7 @@ if __name__ == "__main__":
     #                     z_lift=-0.20,            # Lift 20cm up  
     #                     goal_key="aruco_goal")   # Use ArUco position
 
-    moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.14, z_lift=-0.20, goal_key="aruco_goal")
+    moveArm = MoveArm("PickObject", suction_on=True, z_offset=0.15, z_lift=-0.20, goal_key="aruco_goal")
     
     # LEGACY BEHAVIORS - Keep these for now (could be converted to FSM later)
     home_explore = MoveToHome("MoveHomeExplore", home_joints=[1.4, 0.0, -0.5, 1.57])

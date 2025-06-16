@@ -10,7 +10,7 @@ from visualization_msgs.msg import Marker
 class MoveArm(py_trees.behaviour.Behaviour):
     def __init__(self, name, suction_on=True, z_offset=-0.1, z_lift=-0.03, goal_key="goal", start_pos_index=None):
         super().__init__(name)
-        self.tolerance = 0.01
+        self.tolerance = 0.05
         self.z_offset = z_offset       # approach offset
         self.z_lift = z_lift           # lift offset after suction
         self.suction_on = suction_on
@@ -152,7 +152,19 @@ class MoveArm(py_trees.behaviour.Behaviour):
         dq, err_norm = self.tp.run_control_step()
         self.tp.send_velocity(dq)
 
+        # CRITICAL: Add error norm and tolerance logging
+        rospy.loginfo(f"[MoveArm] {self.name} Phase: {self.phase}, Error norm: {err_norm:.6f}, Tolerance: {self.tolerance:.6f}")
+        
+        # Also log current EE position for debugging
+        try:
+            T = self.tp.robot.getEETransform()
+            current_ee_pos = T[:3, 3]
+            rospy.loginfo_throttle(2.0, f"[MoveArm] {self.name} Current EE position: [{current_ee_pos[0]:.3f}, {current_ee_pos[1]:.3f}, {current_ee_pos[2]:.3f}]")
+        except Exception as e:
+            rospy.logwarn(f"[MoveArm] {self.name} Could not get EE transform: {e}")
+
         if err_norm < self.tolerance:
+            rospy.loginfo(f"[MoveArm] {self.name} SUCCESS: Error norm {err_norm:.6f} < tolerance {self.tolerance:.6f}")
             if self.phase == "approach":
                 # Engage suction
                 try:
@@ -205,6 +217,8 @@ class MoveArm(py_trees.behaviour.Behaviour):
                 rospy.loginfo("[MoveArm] Stored lifted_pos to blackboard.")
                 return py_trees.common.Status.SUCCESS
 
+        else:
+            rospy.loginfo_throttle(1.0, f"[MoveArm] {self.name} RUNNING: Error norm {err_norm:.6f} >= tolerance {self.tolerance:.6f}")
 
         return py_trees.common.Status.RUNNING
 
