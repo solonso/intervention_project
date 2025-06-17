@@ -26,6 +26,7 @@ from py_trees.behaviours import CheckBlackboardVariableValue
 from src.IntBehavior.MoveBaseFSM import MoveBaseFSM
 from src.IntBehavior.MoveArmFSM import MoveArmFSM  
 from src.IntBehavior.OrientDirect import OrientDirect
+from src.IntBehavior.MoveBaseBackFSM import MoveBaseBackFSM
 
 # LEGACY BEHAVIORS - Still used where appropriate
 from src.IntBehavior.MoveToHome import MoveToHome
@@ -157,7 +158,7 @@ if __name__ == "__main__":
     
     ###################### INTERVENTION BEHAVIORS (FSM VERSIONS) ######################
     # Path planning behaviors  
-    plan_intervention_pick = PlanPath("PlanPath_Pick", blackboard, goal_proximity=0.7, p=0.7)
+    plan_intervention_pick = PlanPath("PlanPath_Pick", blackboard, goal_proximity=0.4, p=0.9)
     plan_intervention_drop = PlanPath("PlanPath_Drop", blackboard, goal_proximity=0.7, p=0.7)
     follow_intervention_pick = FollowPath("FollowPath_Pick")
     follow_intervention_drop = FollowPath("FollowPath_Drop")
@@ -176,8 +177,7 @@ if __name__ == "__main__":
     orient_aruco = OrientDirect("OrientAruco", 
                                tolerance=0.05, 
                                angular_speed=0.8, 
-                               goal_source="aruco_goal", 
-                               angle_offset=0.4)  # Fine orientation before picking with workspace offset
+                               goal_source="aruco_goal")  # 
     
     orient_home = OrientDirect("OrientHome", 
                               tolerance=0.1, 
@@ -190,8 +190,15 @@ if __name__ == "__main__":
                           tolerance=0.1,           # Final positioning accuracy
                           base_offset=0.2,          # Stop 0.4m before goal for arm reach
                           coarse_tolerance=0.3,     # Switch to fine mode at 0.3m
-                          max_linear_speed=0.5,     # Conservative speed
+                          max_linear_speed=0.4,     # Conservative speed
                           max_angular_speed=0.7)
+    
+    # NEW BEHAVIOR - Move base back by 0.3 meters after picking
+    moveBaseBack = MoveBaseBackFSM(name="MoveBaseBack", 
+                                  tolerance=0.1, 
+                                  retreat_distance=0.3, 
+                                  max_linear_speed=0.4, 
+                                  max_angular_speed=0.7)
     
     # ARM MOVEMENT - FSM with TaskPriority for complex manipulation
     # moveArm = MoveArmFSM("PickObject", 
@@ -216,6 +223,7 @@ if __name__ == "__main__":
     ###################### RETRY DECORATORS ######################
     retry_moveBase = RetryUntilSuccess(child=moveBase, name="RetryMoveBase")
     retry_moveArm = RetryUntilSuccess(child=moveArm, name="RetryMoveArm")
+    retry_moveBaseBack = RetryUntilSuccess(child=moveBaseBack, name="RetryMoveBaseBack")
     retry_dropArm = RetryUntilSuccess(child=dropArm, name="RetryDropArm")
     retry_home_explore = RetryUntilSuccess(home_explore, name="RetryHomeExplore")
     retry_home_intervention = RetryUntilSuccess(home_intervention, name="RetryHomeIntervention")
@@ -257,12 +265,13 @@ if __name__ == "__main__":
         plan_intervention_pick,         # Plan path to ArUco area
         follow_intervention_pick,       # Follow path to ArUco area
         orient_init,                   # Orient robot toward ArUco (coarse)
-        # aruco_intervention,            # Fresh ArUco detection for precise manipulation
+        aruco_intervention,            # Fresh ArUco detection for precise manipulation
         
         # 3. MANIPULATION PHASE (FSM behaviors shine here)
         retry_moveBase,                # MoveBaseFSM: Position base with offset (0.4m from goal)
         # orient_aruco,                  # OrientDirect: Fine orientation with workspace offset
         retry_moveArm,                 # MoveArmFSM: Precise manipulation (approach->descend->grasp->lift)
+        retry_moveBaseBack,            # MoveBaseBackFSM: Move base back by 0.3m after picking
         retry_moveBack1,               # Move back with object
         
         # 4. RETURN PHASE

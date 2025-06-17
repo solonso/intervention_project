@@ -38,6 +38,8 @@ FollowPath_Pick [fillcolor=gray, fontcolor=black, fontsize=9, label=FollowPath_P
 Intervention -> FollowPath_Pick;
 OrientInit [fillcolor=gray, fontcolor=black, fontsize=9, label=OrientInit, shape=ellipse, style=filled];
 Intervention -> OrientInit;
+ArucoDetector_Intervention [fillcolor=gray, fontcolor=black, fontsize=9, label=ArucoDetector_Intervention, shape=ellipse, style=filled];
+Intervention -> ArucoDetector_Intervention;
 RetryMoveBase [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=RetryMoveBase, shape=ellipse, style=filled];
 Intervention -> RetryMoveBase;
 MoveToArucoObject [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveToArucoObject, shape=ellipse, style=filled];
@@ -46,6 +48,10 @@ RetryMoveArm [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=RetryMove
 Intervention -> RetryMoveArm;
 PickObject [fillcolor=gray, fontcolor=black, fontsize=9, label=PickObject, shape=ellipse, style=filled];
 RetryMoveArm -> PickObject;
+RetryMoveBaseBack [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=RetryMoveBaseBack, shape=ellipse, style=filled];
+Intervention -> RetryMoveBaseBack;
+MoveBaseBack [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveBaseBack, shape=ellipse, style=filled];
+RetryMoveBaseBack -> MoveBaseBack;
 RetreatWithObject [fillcolor=gray, fontcolor=black, fontsize=9, label=RetreatWithObject, shape=ellipse, style=filled];
 Intervention -> RetreatWithObject;
 SetReturnHomeGoal [fillcolor=gray, fontcolor=black, fontsize=9, label=SetReturnHomeGoal, shape=ellipse, style=filled];

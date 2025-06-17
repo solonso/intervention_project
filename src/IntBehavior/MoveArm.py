@@ -2,6 +2,7 @@ import numpy as np
 import py_trees
 import rospy
 from std_srvs.srv import SetBool
+from std_msgs.msg import Bool
 from src.tp_manipulator import TaskPriority
 from src.mobilemanipulator import MobileManipulator
 from src.subtasks import *
@@ -16,6 +17,9 @@ class MoveArm(py_trees.behaviour.Behaviour):
         self.suction_on = suction_on
         self.goal_key = goal_key
         self.start_pos_index = start_pos_index  # which index to use from start_pos list
+        self.click_sensor_state = False
+        self.debug_bypass_sensor = rospy.get_param('~debug_bypass_sensor', False)  # Debug parameter to bypass click sensor check
+        rospy.loginfo(f"[MoveArm] Debug bypass sensor mode: {self.debug_bypass_sensor}")
 
         self.robot = MobileManipulator()
         self.tp = None
@@ -32,6 +36,11 @@ class MoveArm(py_trees.behaviour.Behaviour):
         # Always register start_pos since dropArm might use it
         self.blackboard.register_key("start_pos", access=py_trees.common.Access.READ)
         self.marker_pub = rospy.Publisher("/aruco_marker", Marker, queue_size=10)
+        rospy.Subscriber('/turtlebot/swiftpro/vacuum_gripper/limit_switch_state', Bool, self.click_sensor_callback)
+
+    def click_sensor_callback(self, msg):
+        self.click_sensor_state = msg.data
+        rospy.loginfo(f"[MoveArm] Click sensor state updated: {self.click_sensor_state}")
 
     def initialise(self):
         self.tp = None
@@ -152,7 +161,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
         dq, err_norm = self.tp.run_control_step()
         self.tp.send_velocity(dq)
 
-        # CRITICAL: Add error norm and tolerance logging
+        # CRITICAL: Add error norm and tolerance logging for debugging purposes only
         rospy.loginfo(f"[MoveArm] {self.name} Phase: {self.phase}, Error norm: {err_norm:.6f}, Tolerance: {self.tolerance:.6f}")
         
         # Also log current EE position for debugging
@@ -163,62 +172,50 @@ class MoveArm(py_trees.behaviour.Behaviour):
         except Exception as e:
             rospy.logwarn(f"[MoveArm] {self.name} Could not get EE transform: {e}")
 
-        if err_norm < self.tolerance:
-            rospy.loginfo(f"[MoveArm] {self.name} SUCCESS: Error norm {err_norm:.6f} < tolerance {self.tolerance:.6f}")
-            if self.phase == "approach":
-                # Engage suction
-                try:
-                    rospy.wait_for_service('/turtlebot/swiftpro/vacuum_gripper/set_pump', timeout=2)
-                    pump = rospy.ServiceProxy('/turtlebot/swiftpro/vacuum_gripper/set_pump', SetBool)
-                    result = pump(self.suction_on)
-                    if result.success:
-                        rospy.loginfo("[MoveArm] Suction ON")
-                    else:
-                        rospy.logwarn("[MoveArm] Suction activation failed")
-                except (rospy.ServiceException, rospy.ROSException) as e:
-                    rospy.logerr(f"[MoveArm] Suction call failed: {e}")
-                    return py_trees.common.Status.FAILURE
+        # Check for suction activation based on click sensor state during approach phase
+        if self.phase == "approach" and (self.click_sensor_state or self.debug_bypass_sensor):
+            rospy.loginfo(f"[MoveArm] Suction condition met - click_sensor: {self.click_sensor_state}, debug_bypass: {self.debug_bypass_sensor}")
+            # Engage suction
+            try:
+                rospy.wait_for_service('/turtlebot/swiftpro/vacuum_gripper/set_pump', timeout=2)
+                pump = rospy.ServiceProxy('/turtlebot/swiftpro/vacuum_gripper/set_pump', SetBool)
+                result = pump(self.suction_on)
+                if result.success:
+                    rospy.loginfo("[MoveArm] Suction ON - (click sensor is True OR debug bypass is enabled)")
+                    # Transition to lift after successful suction
+                    lift_goal = self.goal.copy()
+                    lift_goal[2, 0] -= self.z_offset
+                    lift_goal[2, 0] -= self.z_lift
+                    self.tasks = [
+                        # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.005, -1.5708, 0.005]), 0),
+                        # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 1),
+                        # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 2),
+                        # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),
+                        Position3D("EE Position", lift_goal, self.robot, link=6)]
+                    self.tp = TaskPriority(robot=self.robot, goals=[lift_goal], tasks=self.tasks,
+                                           tolerance=self.tolerance, use_timer=False,
+                                           weight=[100000, 100000, 1, 1, 1, 1], caller="MoveArm")
+                    self.phase = "lift"
+                    rospy.loginfo("[MoveArm] Switching to lift phase after suction.")
+                    return py_trees.common.Status.RUNNING
+                else:
+                    rospy.logwarn("[MoveArm] Suction activation failed: " + result.message)
+            except (rospy.ServiceException, rospy.ROSException) as e:
+                rospy.logerr(f"[MoveArm] Suction call failed: {e}")
+                return py_trees.common.Status.FAILURE
+        elif self.phase == "approach":
+            rospy.loginfo_throttle(1.0, f"[MoveArm] Suction not activated - click_sensor: {self.click_sensor_state} (must be True unless debug_bypass is enabled)")
 
-                # Transition to lift
-                lift_goal = self.goal.copy()
-                # lift_goal[2, 0] += self.z_offset + self.z_lift
-                lift_goal[2, 0] -= self.z_offset
-                lift_goal[2, 0] -= self.z_lift
-                self.tasks = [
-                    # JointLimits("Joint 1 limit", np.array([[0.0]]), np.array([1.5708, 0.005, -1.5708, 0.005]), 0),
-                    # JointLimits("Joint 2 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 1),
-                    # JointLimits("Joint 3 limit", np.array([[0.0]]), np.array([0.05, 0.01, -1.5708, 0.01]), 2),
-                    # JointLimits("Joint 4 limit", np.array([[0.0]]), np.array([1.5708, 0.01, -1.5708, 0.01]), 3),
-                    Position3D("EE Position", lift_goal, self.robot, link=6)]
-                    # Position3D("Lift", lift_goal, self.robot, link=6)]
-                self.tp = TaskPriority(robot=self.robot, goals=[lift_goal], tasks=self.tasks,
-                                       tolerance=self.tolerance, use_timer=False,
-                                       weight=[100000, 100000, 1, 1, 1, 1], caller="MoveArm")
-                self.phase = "lift"
-                rospy.loginfo("[MoveArm] Switching to lift phase.")
-                return py_trees.common.Status.RUNNING
+        # Check if in lift phase to complete the behavior (without relying on err_norm)
+        if self.phase == "lift":
+            # Store lifted pose for MoveToBack
+            lift_pose = self.goal.copy()
+            lift_pose[2, 0] += self.z_offset + self.z_lift
+            self.blackboard.register_key("lifted_pos", access=py_trees.common.Access.WRITE)
+            self.blackboard.lifted_pos = lift_pose.flatten().tolist()
 
-            # elif self.phase == "lift":
-            #     # Clear both goals from blackboard
-            #     self.blackboard.register_key("aruco_goal", access=py_trees.common.Access.WRITE)
-            #     self.blackboard.register_key("goal", access=py_trees.common.Access.WRITE)
-            #     self.blackboard.aruco_goal = []
-            #     self.blackboard.goal = []
-            #     rospy.loginfo("[MoveArm] Cleared aruco_goal and goal after lift.")
-            #     return py_trees.common.Status.SUCCESS
-
-            elif self.phase == "lift":
-                # Store lifted pose for MoveToBack
-                lift_pose = self.goal.copy()
-                lift_pose[2, 0] += self.z_offset + self.z_lift
-                self.blackboard.register_key("lifted_pos", access=py_trees.common.Access.WRITE)
-                self.blackboard.lifted_pos = lift_pose.flatten().tolist()
-
-                rospy.loginfo("[MoveArm] Stored lifted_pos to blackboard.")
-                return py_trees.common.Status.SUCCESS
-
-        else:
-            rospy.loginfo_throttle(1.0, f"[MoveArm] {self.name} RUNNING: Error norm {err_norm:.6f} >= tolerance {self.tolerance:.6f}")
+            rospy.loginfo("[MoveArm] Stored lifted_pos to blackboard.")
+            return py_trees.common.Status.SUCCESS
 
         return py_trees.common.Status.RUNNING
 
