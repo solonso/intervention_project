@@ -7,10 +7,10 @@ from sensor_msgs.msg import JointState
 from tf.broadcaster import TransformBroadcaster
 from tf.transformations import euler_from_quaternion, quaternion_from_euler
 from std_msgs.msg import Float64
-
+import tf
 
 class DifferentialDrive:
-    def __init__(self) -> None:
+    def _init_(self) -> None:
 
         # robot constants
         self.wheel_radius = 0.035
@@ -52,11 +52,14 @@ class DifferentialDrive:
         # joint state subscriber
         self.js_sub = rospy.Subscriber("joint_states", JointState, self.joint_state_callback)
 
+        # rospy.Subscriber("odom", Odometry, callback)
         rospy.Subscriber('/imu_yaw', Float64, self.fused_yaw_cb)
 
         # odom publisher
         self.odom_pub = rospy.Publisher("odom", Odometry, queue_size=20)
         self.tf_br = TransformBroadcaster()
+
+    
 
     def fused_yaw_cb(self, msg):
         self.theta = msg.data
@@ -164,18 +167,27 @@ class DifferentialDrive:
 
                 self.tf_br.sendTransform((self.x, self.y, 0.0), q, rospy.Time.now(), odom.child_frame_id, odom.header.frame_id)
 
+def callback(msg):
+        br = tf.TransformBroadcaster()
+        br.sendTransform(
+            # translation=(msg.pose.pose.position.x, msg.pose.pose.position.y, msg.pose.pose.position.z),
+            translation=(msg.pose.pose.position.x, msg.pose.pose.position.y, 0.0),
+            rotation=(
+                msg.pose.pose.orientation.x,
+                msg.pose.pose.orientation.y,
+                msg.pose.pose.orientation.z,
+                msg.pose.pose.orientation.w,
+            ),
+            time=rospy.Time.now(),
+            child="/turtlebot/base_footprint",
+            parent="/odom",
+        )
 
 if __name__ == '__main__':
 
-    rospy.init_node("differential_drive")
+    rospy.init_node("differential_drive", anonymous=True)
 
-    robot = DifferentialDrive()
+    #obot = DifferentialDrive()
 
+    rospy.Subscriber("odom", Odometry, callback)
     rospy.spin()
-
-    
-
-
-
-
-

@@ -179,4 +179,5 @@ class OrientDirect(py_trees.behaviour.Behaviour):
         cmd = Twist()
         cmd.angular.z = 0
         self.cmd_pub.publish(cmd)
+        rospy.sleep(1.5)
         rospy.loginfo(f"[{self.name}] Terminating orientation behavior with status: {new_status}") 

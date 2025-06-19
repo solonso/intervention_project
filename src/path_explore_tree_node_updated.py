@@ -540,7 +540,7 @@ if __name__ == "__main__":
     # ORIENTATION BEHAVIORS - Direct control (no TaskPriority)
     orient_init = OrientDirect("OrientInit", 
                               tolerance=0.1, 
-                              angular_speed=0.8, 
+                              angular_speed=0.6, 
                               goal_source="aruco_goal")  # Initial orientation to ArUco
     
     orient_aruco = OrientDirect("OrientAruco", 
