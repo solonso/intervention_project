@@ -183,7 +183,7 @@ class Explore(py_trees.behaviour.Behaviour):
 
         # Continue rotation
         cmd = Twist()
-        cmd.angular.z = -0.55  # Rotate counter-clockwise
+        cmd.angular.z = -0.6  # Rotate counter-clockwise
         self.cmd_pub.publish(cmd)
 
         # Calculate angular change using shortest path

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 import rospy
 import numpy as np
-import tf
+import tf.transformations
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import PointCloud2
@@ -17,8 +17,8 @@ class PidController:
         self.cmd_pub = rospy.Publisher(cmd_vel_topic, Twist, queue_size=1)
         rospy.Subscriber(odom_topic, Odometry, self.odom_callback)
         
-        self.exploration_cloud_pub = rospy.Publisher('/exploration_cloud_in', PointCloud2, queue_size=1)
-        rospy.Subscriber("/filtered_cloud", PointCloud2, self.cloud_cb, queue_size=1)
+        # self.exploration_cloud_pub = rospy.Publisher('/exploration_cloud_in', PointCloud2, queue_size=1)
+        # rospy.Subscriber("/filtered_cloud", PointCloud2, self.cloud_cb, queue_size=1)
         self.scanning = False
         self.latest_cloud_msg = None
         self.waypoint_counter = 0
@@ -41,26 +41,43 @@ class PidController:
         heading_error = angle_to_goal - current[2]
         heading_error = np.arctan2(np.sin(heading_error), np.cos(heading_error))
 
+        # w = Kw * heading_error
+        # v = 0.0
+        # if abs(heading_error) < 0.1:
+        #     v = Kv * np.linalg.norm(goal - current[:2])
+        # return v, -w
+
+        distance = np.linalg.norm(goal - current[:2])
+        v = Kv * distance
         w = Kw * heading_error
-        v = 0.0
-        if abs(heading_error) < 0.1:
-            v = Kv * np.linalg.norm(goal - current[:2])
+
+        # Smooth forward motion suppression when not aligned
+        v *= np.exp(-3 * abs(heading_error))
+
+        # Dynamic saturation scaling
+        max_v = 0.3
+        max_w = 0.4
+        scale = max(1.0, abs(v)/max_v, abs(w)/max_w)
+        v /= scale
+        w /= scale
+
         return v, -w
+
     
-    def take_pcl_cbk(self):
-        self.scanning =True
-        rospy.sleep(0.2)
-        self.stitch_cb()
-        self.scanning =False
+    # def take_pcl_cbk(self):
+    #     self.scanning =True
+    #     rospy.sleep(0.2)
+    #     self.stitch_cb()
+    #     self.scanning =False
 
-    def cloud_cb(self, msg):
-        if self.scanning:
-            self.latest_cloud_msg = msg
+    # def cloud_cb(self, msg):
+    #     if self.scanning:
+    #         self.latest_cloud_msg = msg
 
-    def stitch_cb(self):
-        if self.scanning  and self.latest_cloud_msg is not None:
-            rospy.loginfo("Explorer: Stitching and publishing point cloud to OctoMap.")
-            self.exploration_cloud_pub.publish(self.latest_cloud_msg) 
+    # def stitch_cb(self):
+    #     if self.scanning  and self.latest_cloud_msg is not None:
+    #         rospy.loginfo("Explorer: Stitching and publishing point cloud to OctoMap.")
+    #         self.exploration_cloud_pub.publish(self.latest_cloud_msg) 
      
     def update(self):
         if self.current_pose is None or len(self.path) == 0:
@@ -72,9 +89,9 @@ class PidController:
             self.path.pop(0)
             self.waypoint_counter += 1
 
-            if self.waypoint_counter % 6 == 0:
-                self.send_command(0.0, 0.0)
-                self.take_pcl_cbk() 
+            # if self.waypoint_counter % 6 == 0:
+            #     self.send_command(0.0, 0.0)
+                # self.take_pcl_cbk() 
 
             if len(self.path) == 0:
                 self.goal_reached = True
@@ -85,8 +102,14 @@ class PidController:
         self.send_command(v, w)
         
 
+    # def send_command(self, v, w):
+    #     cmd = Twist()
+    #     cmd.linear.x = np.clip(v, -0.3, 0.3)
+    #     cmd.angular.z = np.clip(w, -0.4, 0.4)
+    #     self.cmd_pub.publish(cmd)
+
     def send_command(self, v, w):
         cmd = Twist()
-        cmd.linear.x = np.clip(v, -0.2, 0.2)
-        cmd.angular.z = np.clip(w, -0.5, 0.5)
+        cmd.linear.x = v
+        cmd.angular.z = w
         self.cmd_pub.publish(cmd)

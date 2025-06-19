@@ -48,12 +48,12 @@ RetryMoveArm [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=RetryMove
 Intervention -> RetryMoveArm;
 PickObject [fillcolor=gray, fontcolor=black, fontsize=9, label=PickObject, shape=ellipse, style=filled];
 RetryMoveArm -> PickObject;
-RetryMoveBaseBack [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=RetryMoveBaseBack, shape=ellipse, style=filled];
-Intervention -> RetryMoveBaseBack;
-MoveBaseBack [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveBaseBack, shape=ellipse, style=filled];
-RetryMoveBaseBack -> MoveBaseBack;
 RetreatWithObject [fillcolor=gray, fontcolor=black, fontsize=9, label=RetreatWithObject, shape=ellipse, style=filled];
 Intervention -> RetreatWithObject;
+RetryMoveBack [fillcolor=ghostwhite, fontcolor=black, fontsize=9, label=RetryMoveBack, shape=ellipse, style=filled];
+Intervention -> RetryMoveBack;
+MoveBack [fillcolor=gray, fontcolor=black, fontsize=9, label=MoveBack, shape=ellipse, style=filled];
+RetryMoveBack -> MoveBack;
 SetReturnHomeGoal [fillcolor=gray, fontcolor=black, fontsize=9, label=SetReturnHomeGoal, shape=ellipse, style=filled];
 Intervention -> SetReturnHomeGoal;
 PlanPath_Drop [fillcolor=gray, fontcolor=black, fontsize=9, label=PlanPath_Drop, shape=ellipse, style=filled];
