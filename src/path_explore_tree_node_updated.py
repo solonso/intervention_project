@@ -218,7 +218,7 @@ if __name__ == "__main__":
     
     dropArm = DropArm("DropObject", 
                      suction_on=False, 
-                     drop_joints=[1.57, -0.75, -0.5, 1.57], 
+                     drop_joints=[1.57, -1, -0.3, 1.57], 
                      home_joints=[1.57, -0.5, -0.5, 1.57])
     
     moveToBack1 = MoveToBack("RetreatWithObject", back_joints=[-1.57, -0.5, -0.5, -1.57])

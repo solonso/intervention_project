@@ -41,7 +41,7 @@ class PlanPath(py_trees.behaviour.Behaviour):
         ####
 
         
-        self.planner=Planner(self.blackboard,robo_radius=0.19,goal_proximity=goal_proximity,p=p)
+        self.planner=Planner(self.blackboard,robo_radius=0.19,goal_proximity=goal_proximity,p=self.p)
 
         self.waypoints=[]
         
@@ -64,7 +64,13 @@ class PlanPath(py_trees.behaviour.Behaviour):
         return respoonse
 
     def odom_callback(self, data: Odometry):
-        self.current_pos = [data.pose.pose.position.x, data.pose.pose.position.y]
+        _, _, yaw = tf.transformations.euler_from_quaternion([
+            data.pose.pose.orientation.x,
+            data.pose.pose.orientation.y,
+            data.pose.pose.orientation.z,
+            data.pose.pose.orientation.w
+        ])
+        self.current_pos = [data.pose.pose.position.x, data.pose.pose.position.y, yaw]
 
     def setup(self):
         self.logger.debug("  %s [PlanPath::setup()]" % self.name)
@@ -149,11 +155,13 @@ class Planner:
         # self.move_goal_sub = rospy.Subscriber("/move_base_simple/goal", PoseStamped, self.get_goal) 
         
     def odom_callback(self, data: Odometry):
-        _, _, yaw = tf.transformations.euler_from_quaternion([data.pose.pose.orientation.x, 
-                                                              data.pose.pose.orientation.y,
-                                                              data.pose.pose.orientation.z,
-                                                              data.pose.pose.orientation.w])
-        self.current_pos = [data.pose.pose.position.x, data.pose.pose.position.y,yaw]
+        _, _, yaw = tf.transformations.euler_from_quaternion([
+            data.pose.pose.orientation.x,
+            data.pose.pose.orientation.y,
+            data.pose.pose.orientation.z,
+            data.pose.pose.orientation.w
+        ])
+        self.current_pos = [data.pose.pose.position.x, data.pose.pose.position.y, yaw]
     
     def get_goal(self, goal):
         # if self.svc.there_is_map:

@@ -5,7 +5,7 @@ import numpy as np
 import tf
 from nav_msgs.msg import Odometry, OccupancyGrid
 from geometry_msgs.msg import PoseStamped
-from planners.NextBestView import compute_NBV
+from path_planners.path_NextBestView import compute_NBV
 import sys
 import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
@@ -86,7 +86,7 @@ class FindNBV(py_trees.behaviour.Behaviour):
             nb_samples=self.nb_samples,          # ← use the stored value
             occupancy_radius=0.2,
             max_sample_radius=10,
-            weights=(0.1, 0.55, 0.35) # w_d, w_f, w_ct weights for distance, field of view, and coverage.
+            weights=(0.1, 0.35, 0.25, 0.3) # w_d, w_f, w_ct, w_clear weights for distance, frontier, contour, and clearance.
         )
 
         pose_array_msg = PoseArray()

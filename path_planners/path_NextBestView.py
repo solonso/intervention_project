@@ -15,7 +15,7 @@ class NextBestView:
             nb_samples: number of random samples to generate
             occupancy_radius: radius around the robot to check for obstacles
             max_sample_radius: maximum radius for sampling candidates
-            weights: weights for distance, field of view, and coverage
+            weights: weights for distance, frontier, contour, and clearance
         """
         self.map = map_msg
         self.map.data = np.array(map_msg.data).reshape(map_msg.info.height, map_msg.info.width).T
@@ -27,7 +27,17 @@ class NextBestView:
         self.occupancy_world = occupancy_radius
         self.nb_samples = nb_samples
         self.max_sample_radius = max_sample_radius
-        self.w_d, self.w_f, self.w_ct = weights
+        
+        if len(weights) == 3:
+            # For backward compatibility, add clearance weight
+            self.w_d, self.w_f, self.w_ct = weights
+            self.w_clear = 0.3  # Default clearance weight
+            weights = weights + (self.w_clear,)
+        elif len(weights) == 4:
+            self.w_d, self.w_f, self.w_ct, self.w_clear = weights
+        else:
+            raise ValueError("Weights must be a tuple of 3 or 4 values")
+            
         if not np.isclose(sum(weights), 1.0):
             raise ValueError("Weights must sum to 1")
 
@@ -227,6 +237,84 @@ class NextBestView:
             for j in range(-height // 2, height // 2 + 1):
                 area.append((x + i, y + j))
         return area
+
+    def _check_orientation_clearance(self, gx, gy, yaw, clearance_distance=1.0):
+        """
+        Check if the given orientation at position (gx, gy) has clear path ahead.
+        Parameters:
+            gx, gy: grid coordinates of the position
+            yaw: orientation in radians
+            clearance_distance: distance to check ahead for obstacles (in meters)
+        Returns:
+            True if orientation is clear, False if facing obstacles
+        """
+        clearance_grid = int(clearance_distance / self.map.info.resolution)
+        
+        # Calculate end point of clearance check
+        end_x = gx + int(clearance_grid * np.cos(yaw))
+        end_y = gy + int(clearance_grid * np.sin(yaw))
+        
+        # Use Bresenham to trace the path
+        line_points = self._bresenham(gx, gy, end_x, end_y)
+        
+        for x, y in line_points:
+            # Check bounds
+            if x < 0 or x >= self.map.info.width or y < 0 or y >= self.map.info.height:
+                return False  # Out of bounds
+            
+            # Check for obstacles
+            if self.map.data[x, y] == 100:  # Occupied
+                return False
+            
+            # Optional: also check unknown areas if needed
+            if self.map.data[x, y] == -1 and not self.unknown_if_free:
+                return False
+                
+        return True
+
+    def _get_best_orientation(self, gx, gy, num_orientations=8):
+        """
+        Find the best orientation at given position that doesn't face obstacles.
+        Parameters:
+            gx, gy: grid coordinates
+            num_orientations: number of orientations to test
+        Returns:
+            Best yaw angle, or None if no good orientation found
+        """
+        orientations = np.linspace(0, 2*np.pi, num_orientations, endpoint=False)
+        
+        # First pass: find orientations with clearance
+        clear_orientations = []
+        for yaw in orientations:
+            if self._check_orientation_clearance(gx, gy, yaw):
+                clear_orientations.append(yaw)
+        
+        if not clear_orientations:
+            return None
+            
+        # Second pass: among clear orientations, prefer those pointing toward frontiers
+        best_yaw = clear_orientations[0]
+        best_score = 0
+        
+        r_g = int(2.0 / self.map.info.resolution)
+        
+        for yaw in clear_orientations:
+            # Count frontiers in the direction of this orientation
+            frontier_score = 0
+            for distance in range(1, r_g + 1):
+                check_x = gx + int(distance * np.cos(yaw))
+                check_y = gy + int(distance * np.sin(yaw))
+                
+                if (0 <= check_x < self.map.info.width and 
+                    0 <= check_y < self.map.info.height):
+                    if self._is_frontier(check_x, check_y):
+                        frontier_score += 1.0 / distance  # Closer frontiers weighted more
+                        
+            if frontier_score > best_score:
+                best_score = frontier_score
+                best_yaw = yaw
+                
+        return best_yaw
   
     # ========================= LOGIC =========================
     def generate_free_space_candidates(self):
@@ -253,7 +341,7 @@ class NextBestView:
         """
         Draw nb_samples random camera poses around the robot.
         Sampling is uniform in area (use sqrt on the radius) and
-        yaw is uniform in [-π, π].
+        yaw is selected to avoid obstacles.
         """
         candidates = []
         res     = self.map.info.resolution
@@ -266,10 +354,13 @@ class NextBestView:
             phi  = 2.0 * np.pi * np.random.rand()
             gx   = cx + int(rho * np.cos(phi))
             gy   = cy + int(rho * np.sin(phi))
-            yaw  = np.random.uniform(-np.pi, np.pi)
-
+            
             if self._is_valid_candidate(gx, gy):
-                candidates.append((gx, gy, yaw))
+                # Instead of random yaw, find best orientation
+                yaw = self._get_best_orientation(gx, gy)
+                
+                if yaw is not None:  # Only add if we found a good orientation
+                    candidates.append((gx, gy, yaw))
 
         return candidates
 
@@ -312,7 +403,7 @@ class NextBestView:
     #     return score
 
     def compute_view_metrics(self, candidate):
-        gx, gy, _ = candidate
+        gx, gy, yaw = candidate
         r_g   = int(2.0 / self.map.info.resolution)
         # cells = self._create_grid_circle(gx, gy, r_g)
         cells = self._raytrace_visible_cells(gx, gy, r_g)
@@ -325,7 +416,10 @@ class NextBestView:
                         gy - self.current_position_grid[1])
         inv_d = 1.0 / (1.0 + dist)
 
-        return inv_d, f_cnt, c_cnt
+        # NEW: Add orientation clearance score
+        clearance_score = 1.0 if self._check_orientation_clearance(gx, gy, yaw, clearance_distance=1.5) else 0.0
+
+        return inv_d, f_cnt, c_cnt, clearance_score
 
     
 # def compute_NBV(map_msg: OccupancyGrid, 
@@ -341,7 +435,7 @@ def compute_NBV(map_msg: OccupancyGrid,
                 nb_samples=50,
                 occupancy_radius=0.2,
                 max_sample_radius=1.5,
-                weights=(0.2, 0.6, 0.2)):   # distance, frontier, contour
+                weights=(0.15, 0.4, 0.15, 0.3)):   # distance, frontier, contour, clearance
 
     """
     Compute the next best view for the robot.
@@ -354,7 +448,7 @@ def compute_NBV(map_msg: OccupancyGrid,
         nb_samples (int): Number of random samples to generate.
         occupancy_radius (float): Radius around the robot to check for obstacles.
         max_sample_radius (float): Maximum radius for sampling candidates.
-        weights (tuple): w_d, w_f, w_ct weights for distance, field of view, and coverage.
+        weights (tuple): w_d, w_f, w_ct, w_clear weights for distance, frontier, contour, and clearance.
     """
     nbv = NextBestView(map_msg, odom_pose, nb_samples, occupancy_radius, max_sample_radius, weights) # TODO: nbv = NextBestView(map_msg, odom_pose, nb_samples, occupancy_radius, max_sample_radius, weights)
     candidates = nbv.generate_free_space_candidates()
@@ -374,17 +468,19 @@ def compute_NBV(map_msg: OccupancyGrid,
     # if f_arr.max(): f_arr /= f_arr.max()
     # if c_arr.max(): c_arr /= c_arr.max()
 
-    d_arr, f_arr, c_arr = map(np.array, zip(*metrics))
+    d_arr, f_arr, c_arr, clearance_scores = map(np.array, zip(*metrics))
 
     d_arr = d_arr.astype(float)
     f_arr = f_arr.astype(float)
     c_arr = c_arr.astype(float)
+    clearance_scores = clearance_scores.astype(float)
 
     if d_arr.max(): d_arr /= d_arr.max()
     if f_arr.max(): f_arr /= f_arr.max()
     if c_arr.max(): c_arr /= c_arr.max()
+    if clearance_scores.max(): clearance_scores /= clearance_scores.max()
 
-    u = nbv.w_d * d_arr + nbv.w_f * f_arr + nbv.w_ct * c_arr
+    u = nbv.w_d * d_arr + nbv.w_f * f_arr + nbv.w_ct * c_arr + nbv.w_clear * clearance_scores
    
     ####
 
