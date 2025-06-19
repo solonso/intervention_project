@@ -50,7 +50,8 @@ class FindNBV(py_trees.behaviour.Behaviour):
            cmd_vel_topic='/turtlebot/kobuki/commands/velocity',
            dominion=np.array([-10.0, 10.0, -10.0, 10.0]),
            robo_radius=0.22,
-           goal_proximity=0.3
+           goal_proximity=0.3,
+           p=0.55
        )
         return True
 

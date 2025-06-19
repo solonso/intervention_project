@@ -6,5 +6,5 @@
 
     <!-- <node name="path_explore_tree_node_updated" pkg="intervention_project" type="path_explore_tree_node_updated.py" output="screen" /> -->
 
-    <node pkg="rviz" type="rviz" name="rviz" args="-d /home/chibuzo/catkin_ws/src/intervention_project/rviz/exploration.rviz"/>
+    <node pkg="rviz" type="rviz" name="rviz" args="-d /home/mfa/catkin_ws/src/intervention_project/rviz/exploration.rviz"/>
 </launch>

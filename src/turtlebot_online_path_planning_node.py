@@ -16,7 +16,7 @@ from path_planners.path_online_planning_conti import StateValidityChecker, compu
 class OnlinePlanner:
 
     # OnlinePlanner Constructor
-    def __init__(self, gridmap_topic, odom_topic, cmd_vel_topic, dominion, robo_radius, goal_proximity=0.3,p=0.6):
+    def __init__(self, gridmap_topic, odom_topic, cmd_vel_topic, dominion, robo_radius, goal_proximity,p):
 
         # ATTRIBUTES
         # List of points which define the plan. None if there is no plan

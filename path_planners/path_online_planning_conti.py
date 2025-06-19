@@ -82,7 +82,7 @@ class StateValidityChecker:
         return (x, y)
 
 class Conti_Planner:
-    def __init__(self, start, goal,goal_proximity, state_validity_checker, max_iterations=10000, dominion=[-10, 10, -10, 10], dq=1.5, p=0.4):
+    def __init__(self, start, goal,goal_proximity, state_validity_checker,p, max_iterations=10000, dominion=[-10, 10, -10, 10], dq=1.5):
         self.svc = state_validity_checker
         self.max_iter = max_iterations
         self.dominion = dominion
@@ -423,7 +423,7 @@ class Conti_Planner:
         return np.linalg.norm(np.array(a[:2]) - np.array(b[:2])) <= tol
  
 
-def compute_path(start_p, goal_p, goal_proximity, state_validity_checker, dominion,p=0.5, max_iterations=1000):
+def compute_path(start_p, goal_p, goal_proximity, state_validity_checker, dominion,p, max_iterations=1000):
     if not state_validity_checker.is_valid(start_p):
         return []
 
