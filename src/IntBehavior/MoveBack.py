@@ -8,7 +8,7 @@ class MoveBack(py_trees.behaviour.Behaviour):
         super(MoveBack, self).__init__(name)
         self.cmd_pub = None
         self.rate = None
-        self.duration = rospy.get_param("~move_back_duration", 1.0)  # seconds to move back
+        self.duration = rospy.get_param("~move_back_duration", 2.0)  # seconds to move back
         self.speed = rospy.get_param("~move_back_speed", 0.15)       # linear speed (m/s), positive forward, so backward is negative
 
     def setup(self):

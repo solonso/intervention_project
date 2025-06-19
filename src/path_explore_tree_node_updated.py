@@ -558,7 +558,7 @@ if __name__ == "__main__":
     moveBase = MoveBaseFSM(name="MoveToArucoObject", 
                           tolerance=0.1,           # Final positioning accuracy
                           base_offset=0.2,          # Stop 0.4m before goal for arm reach
-                          coarse_tolerance=0.3,     # Switch to fine mode at 0.3m
+                          coarse_tolerance=0.2,     # Switch to fine mode at 0.3m
                           max_linear_speed=0.4,     # Conservative speed
                           max_angular_speed=0.7)
     

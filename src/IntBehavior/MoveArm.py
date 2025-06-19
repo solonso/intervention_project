@@ -40,7 +40,7 @@ class MoveArm(py_trees.behaviour.Behaviour):
 
     def click_sensor_callback(self, msg):
         self.click_sensor_state = msg.data
-        rospy.loginfo(f"[MoveArm] Click sensor state updated: {self.click_sensor_state}")
+        # rospy.loginfo(f"[MoveArm] Click sensor state updated: {self.click_sensor_state}")
 
     def initialise(self):
         self.tp = None
